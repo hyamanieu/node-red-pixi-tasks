@@ -1,11 +1,11 @@
 # Roadmap
 
-Where `node-red-python-tasks` is going, and — just as importantly — what it is deliberately
-not doing yet. Written for humans evaluating the project and for coding agents that need context
-beyond the task in front of them.
+Where `node-red-python-tasks` is going, and what it is deliberately not doing yet. Written for
+humans evaluating the project and for coding agents that need context beyond the task in front of
+them.
 
-**Read this before proposing or implementing changes.** A change that is technically sound but
-belongs to a later phase should be filed as an issue, not implemented early.
+Read this before proposing or implementing changes. A change that is technically sound but belongs
+to a later phase should be filed as an issue, not implemented early.
 
 ## Guiding constraint
 
@@ -15,9 +15,9 @@ the previous one is released, documented, and has survived contact with real flo
 
 ## Development approach
 
-For development and testing, **everything runs in containers** — including Node-RED itself. This ensures
-a reproducible development environment and isolates dependencies. In production, the package runs
-wherever Node-RED is deployed (which may itself be a container, but that is transparent to the node).
+For development and testing, everything runs in containers, including Node-RED itself, so the
+environment is reproducible and dependencies stay isolated. In production, the package runs wherever
+Node-RED is deployed (which may itself be a container, but that is transparent to the node).
 
 ## Positioning, and what it implies
 
@@ -31,35 +31,35 @@ environments are how that is achieved, not what is being sold. Concretely:
 - Conversely, a user who already maintains a `pixi.toml` must be able to point at it and have it
   used as-is. Power users are not forced through a simplified abstraction.
 
-## Phase 0 — Development environment ✅
+## Phase 0: Development environment ✅
 
-**Goal:** a reproducible containerised development environment so work on Phase 1 can begin.
+Goal: a reproducible containerised development environment so work on Phase 1 can begin.
 
 - Docker Compose configuration running Node-RED with this package installed in development mode
 - pixi available inside the container for environment resolution
 - Hot-reload or symlink setup so code changes are picked up without container rebuild
 - Verification that the basic Node-RED + package install works in this setup
 
-**Definition of done:**
+Definition of done:
 
 - [x] Clone the repository and run one command (`docker compose up -d`) to get a working Node-RED
   instance with this package installed in development mode
 - [x] The nodes are available in the palette of that instance, ready for Phase 1 implementation
 
-## Phase 1 — Local execution (MVP) ✅
+## Phase 1: Local execution (MVP) ✅
 
-**Goal:** replace the `exec`-node pattern with something reproducible and fast, on a single host.
+Goal: replace the `exec`-node pattern with something reproducible and fast, on a single host.
 
-In **production**, Python runs directly on the host where Node-RED is running. In **development and
-testing**, everything (including Node-RED) runs in containers as established in Phase 0.
+In production, Python runs directly on the host where Node-RED is running. In development and
+testing, everything (including Node-RED) runs in containers as established in Phase 0.
 
 - `python-workspace` configuration node: define an environment by listing dependencies with version specs
   (e.g., `["python=3.9", "numpy=1"]`), internally create and manage a pixi project, resolve and install
   it, report status in the editor. Users do not need filesystem access to the host.
 - `python-function` node: references an environment and stores a Python function body as text; executed
   via a persistent worker process per environment using a JSON-lines protocol for low latency. The
-  worker is a synchronous, single-threaded loop — one request from a given environment is fully
-  processed before the next begins.
+  worker is a synchronous, single-threaded loop: it fully processes one request from a given
+  environment before starting the next.
 - `python-run` node: references an environment and stores a command name (and optionally fixed arguments);
   executed as one process per invocation via `pixi run -e <environment> -x <command> [args...]`.
   Payload passed via stdin or argv, result captured from stdout. Non-zero exit status mapped to a
@@ -71,15 +71,15 @@ testing**, everything (including Node-RED) runs in containers as established in 
 - Worker supervision: restart on crash, backoff, clear node status.
 - Test suite with `node-red-node-test-helper`, and CI.
 
-**Definition of done:**
+Definition of done:
 
 - [x] Install the package into a `~/.node-red` directory; `python-workspace`, `python-function` and
   `python-run` appear in the palette under a `python` category
 - [x] Declare dependencies in the node UI; the Python environment is created, resolved and installed
-  internally, with status reported in the editor — no filesystem access to the host needed
+  internally, with status reported in the editor, and no filesystem access to the host is needed
 - [x] Call a function from a flow at a few hundred messages per second:
   `test/nodes/throughput_spec.js` runs `examples/throughput.json` in a real Node-RED runtime
-  (`node-red-node-test-helper`) — 1000 messages through `python-function` on a single worker at
+  (`node-red-node-test-helper`): 1000 messages through `python-function` on a single worker at
   ~3000 msg/s (threshold: 200 msg/s)
 - [x] Leave it running for a week: the worker is supervised (crash → restart with backoff), Python
   exceptions and non-zero exit codes are catchable with a `catch` node, redeploy leaves no orphaned
@@ -88,13 +88,13 @@ testing**, everything (including Node-RED) runs in containers as established in 
 
 Implementation instructions: [docs/agent/MVP.md](./docs/agent/MVP.md).
 
-## Phase 2 — Ergonomics 🚧
+## Phase 2: Ergonomics 🚧
 
-Driven by whatever Phase 1 users complain about first. Candidates, in rough priority order:
+Driven by whatever Phase 1 users complain about first. Two items, in rough priority order:
 
-- [x] **Parallel call processing** — done, unreleased. Phase 1 ran one call at a time per
+- [x] Parallel call processing: done, unreleased. Phase 1 ran one call at a time per
   environment. A `python-workspace` now chooses how its worker executes `call` requests, with a
-  **Worker mode** field in the node UI (`NRPYRUN_WORKER_MODE` in the worker; pool sizes from
+  **Worker mode** field in the node UI (`NRPYRUN_WORKER_MODE` in the worker; pool sizes come from
   `NRPYRUN_WORKER_MAX_THREADS` / `NRPYRUN_WORKER_MAX_PROCESSES`):
     - `auto` (default): `threads` on a no-GIL (free-threaded) build, `processes` on a regular GIL
       build, so CPU-bound functions run in parallel either way.
@@ -102,7 +102,7 @@ Driven by whatever Phase 1 users complain about first. Candidates, in rough prio
       I/O-bound calls overlap regardless.
     - `processes`: a `spawn` process pool, so CPU-bound calls run in parallel with the GIL. Payload
       and result cross the boundary by pickle, one interpreter per process, no shared state.
-    - `sequential`: the Phase 1 behaviour — one request at a time on the reader thread. Lowest
+    - `sequential`: the Phase 1 behaviour, one request at a time on the reader thread. Lowest
       latency and highest throughput for cheap calls, and the only mode where all calls share one
       interpreter's state.
 
@@ -111,43 +111,38 @@ Driven by whatever Phase 1 users complain about first. Candidates, in rough prio
   process rebuilds a redefined function from its source, keyed by a definition version. Covered by
   `test/lib/worker_modes_spec.js` (spawns the real worker), `python/tests/` (stdlib unittest) and
   `examples/parallel_task_test.json`.
-- [ ] **Direct TOML editing**: Text field in node UI for writing complete pixi.toml content, for users
-  who prefer direct control over their environment definition.
-- [ ] Optional input/output schemas, validated at the boundary and surfaced in the editor.
-- [ ] Streaming and generator support: one input message producing many output messages.
-- [ ] Efficient handling of non-JSON payloads (arrays, dataframes, bytes) without a JSON round-trip.
+- [ ] Direct TOML editing: a text field in the node UI for writing the complete `pixi.toml` content,
+  for users who want direct control over their environment definition.
 
 Nothing in Phase 2 is released: the parallel execution above still has to survive contact with real
-flows, and the remaining candidates are untouched.
+flows, and the TOML field is not written yet.
 
-## Phase 3 — Container execution
+## Phase 3: Container execution
 
-**Goal:** create **separate containers** to execute Python code, with one image per Python environment.
-One image = one Python environment. In development and testing, this means several containers would be
-running simultaneously — for example, the container holding Node-RED (as in Phase 0/1) plus separate
-containers executing individual Python functions or tests.
+Goal: create separate containers to execute Python code, with one image per Python environment. In
+development and testing, that means several containers running at once: the container holding
+Node-RED (as in Phase 0/1) plus separate containers executing individual Python functions or tests.
 
 - Build a container image from an environment definition; the lockfile makes this reproducible and cacheable.
 - Run each Python worker in its own isolated container, talking over a socket or HTTP instead of stdio.
 - Resource limits, restart policies, health checks per container.
 - Attach to an already-running container, for users who deploy images themselves.
-- In dev/test mode: multiple containers coexist (Node-RED container + Python execution containers).
 
 The Phase 1 wire protocol is deliberately transport-agnostic so this phase is a new transport, not a
 new protocol.
 
-## Phase 4 — Orchestrator-backed execution (optional)
+## Phase 4: Orchestrator-backed execution (optional)
 
 For users who already run an orchestrator and want retries, concurrency limits, run history and an
 observability UI without this project reimplementing any of it: allow the container tier to dispatch
 to an existing orchestrator deployment instead of to a directly managed container.
 
-Explicitly **optional**. Requiring an orchestrator for the common case would violate design
+This phase is optional. Requiring an orchestrator for the common case would violate design
 principle 1 and would not be welcome in the Node-RED ecosystem.
 
-## Phase 5 — Cloud execution
+## Phase 5: Cloud execution
 
-**Goal:** a job too heavy for the gateway runs elsewhere, without the flow author learning cloud
+Goal: run a job too heavy for the gateway somewhere else, without the flow author learning cloud
 infrastructure.
 
 - Dispatch a function to a cloud instance via SkyPilot, on-demand and spot.
@@ -157,12 +152,22 @@ infrastructure.
 This is where the project stops being incrementally better than the `exec` node and becomes
 something with no real equivalent. It also has the most unknowns, which is why it is last.
 
+## Phase 6: Payload and schema ergonomics (optional)
+
+None of this is needed for the common case, so it sits outside the main sequence and is not
+scheduled. Phase 2 covers concurrency and TOML editing only; these three items can be picked up in
+any order once someone asks for one.
+
+- [ ] Optional input/output schemas, validated at the boundary and surfaced in the editor.
+- [ ] Streaming and generator support: one input message producing many output messages.
+- [ ] Efficient handling of non-JSON payloads (arrays, dataframes, bytes) without a JSON round-trip.
+
 ## Possible side artifacts
 
 Not part of this package, but natural by-products worth publishing separately:
 
 - A SkyPilot-backed worker type for a Python orchestrator (useful outside Node-RED entirely).
-- A reference industrial stack — ingestion, storage, dashboards — as the flagship example.
+- A reference industrial stack (ingestion, storage, dashboards) as the flagship example.
 
 ## Out of scope, indefinitely
 
