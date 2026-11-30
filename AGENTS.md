@@ -87,11 +87,17 @@ docker compose restart node-red
 The host has no `node` on PATH — run everything inside the dev container:
 
 ```bash
-# full suite, exactly as CI runs it
+# full suite, exactly as CI runs it (Python on the pixi environment from test/pixi.toml)
 docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npm test'
+
+# the same suite on another Python version from test/pixi.toml (py312 | py314 | py315)
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && NRPYRUN_TEST_PYTHON_ENV=py312 npm test'
 
 # a single spec
 docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npx mocha test/lib/project-manager_spec.js'
+
+# Python layer only
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python pixi run -e py314 python -m unittest discover -s python/tests -v'
 
 # long runs: redirect to a file inside the container, then read it
 # (piping through `docker compose exec` can stall until the tool timeout)
@@ -226,7 +232,7 @@ there, but they *may* — do not hide it from anyone who looks.
   matching base names); shared runtime logic in `lib/`; the Python worker in `python/`.
 - **Dependencies:** no new runtime npm dependency without justification in the PR description. The
   package must stay light enough to install on a gateway.
-- **Tests:** `node-red-node-test-helper` with mocha, in `test/`. New behaviour needs a test.
+- **Tests:** `node-red-node-test-helper` with mocha, in `test/`. New behaviour needs a test. Pure-Python worker logic (`python/nrpyrun_worker`) is unit-tested with stdlib `unittest` in `python/tests/`, run by `npm test` via `scripts/run-python-tests.js`; process-boundary behaviour stays in the mocha spawn specs. Both layers get their interpreter from `test/helpers/python-interpreter.js` — the pixi environment pinned by `test/pixi.toml` (Python 3.14 by default, `NRPYRUN_TEST_PYTHON_ENV` to pick another, `NRPYRUN_TEST_PYTHON` to bypass pixi) — never from bare `python3` on PATH. A host without pixi skips the Python tests; an explicitly requested environment that cannot start fails.
 - **Commits:** logical units, meaningful messages. Do not squash an entire task into one commit.
 - **Style:** match the surrounding code. No reformatting of files you are not otherwise changing.
 
@@ -254,7 +260,10 @@ there, but they *may* — do not hide it from anyone who looks.
   JSON-lines framing. `nodes/python-function.js` and `nodes/python-run.js` are the execution
   nodes and only talk to the workspace's `WorkerManager`.
 - Tests: `test/lib/*_spec.js` (set `NODE_RED_PYTHON_ENV_DIR` to a fresh tmp dir per test),
-  `test/nodes/*_spec.js`.
+  `test/nodes/*_spec.js`. `test/helpers/python-interpreter.js` is the only place that decides how
+  the tests run Python (pixi environments from `test/pixi.toml`); that manifest is
+  test-only and unrelated to the per-workspace manifests the package generates under
+  `~/.node-red-python/workspaces`.
 
 ## Test-writing notes
 
