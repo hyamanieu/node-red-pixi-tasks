@@ -3,6 +3,7 @@
 
 const childProcess = require('child_process');
 const path = require('path');
+const { resolvePixiPath } = require('../lib/pixi');
 
 module.exports = function(RED) {
     /**
@@ -154,7 +155,7 @@ module.exports = function(RED) {
         const projectDir = node.workspaceNode.projectDir;
 
         // Get pixi path
-        const pixiPath = process.env.PIXI_HOME ? path.join(process.env.PIXI_HOME, 'bin', 'pixi') : 'pixi';
+        const pixiPath = resolvePixiPath();
 
         const pixiArgs = ['run', '-e', environment, '-x', node.command, ...allArgs];
 

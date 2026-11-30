@@ -275,8 +275,10 @@ there, but they *may* — do not hide it from anyone who looks.
   `createProject(this.name, deps)` then `saveWorkspaceMeta(...)`, then starts one `WorkerManager`;
   on `close(removed, done)` with `removed=true` it deletes the workspace folder it owns.
 - `lib/worker.js` spawns and supervises the pixi worker process; `lib/protocol.js` is the
-  JSON-lines framing. `nodes/python-function.js` and `nodes/python-run.js` are the execution
-  nodes and only talk to the workspace's `WorkerManager`.
+  JSON-lines framing. `lib/pixi.js` resolves the pixi executable once for its three callers:
+  `PIXI_HOME` when set, then `~/.pixi/bin/pixi` (where the `preinstall` bootstrap puts it), then
+  bare `pixi` for a host that installed it on `PATH`. `nodes/python-function.js` and
+  `nodes/python-run.js` are the execution nodes and only talk to the workspace's `WorkerManager`.
 - Tests: `test/lib/*_spec.js` (set `NODE_RED_PYTHON_ENV_DIR` to a fresh tmp dir per test),
   `test/nodes/*_spec.js`. `test/helpers/python-interpreter.js` is the only place that decides how
   the tests run Python (pixi environments from `test/pixi.toml`); that manifest is
