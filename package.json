@@ -1,8 +1,9 @@
 {
   "name": "@hyamanieu/node-red-python-tasks",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Node-RED nodes for calling Python functions from your flows",
   "keywords": [
+    "node-red",
     "python",
     "pixi"
   ],
@@ -17,8 +18,15 @@
   },
   "homepage": "https://github.com/hyamanieu/node-red-python-tasks#readme",
   "main": "nodes/index.js",
+  "files": [
+    "lib/",
+    "nodes/",
+    "python/__init__.py",
+    "python/nrpyrun_worker/*.py",
+    "examples/"
+  ],
   "scripts": {
-    "preinstall": "curl -fsSL https://pixi.sh/install.sh | PIXI_HOME=/usr/src/node-red/.pixi PIXI_VERSION=v0.81.0 PIXI_NO_PATH_UPDATE=1 sh",
+    "preinstall": "curl -fsSL https://pixi.sh/install.sh | PIXI_HOME=\"${PIXI_HOME:-$HOME/.pixi}\" PIXI_VERSION=v0.81.0 PIXI_NO_PATH_UPDATE=1 sh",
     "test": "mocha test/**/*_spec.js && node scripts/run-python-tests.js"
   },
   "node-red": {
@@ -37,6 +45,6 @@
     "node-red-node-test-helper": "^0.3.0"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=20.0.0"
   }
 }
