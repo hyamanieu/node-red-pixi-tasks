@@ -10,13 +10,12 @@ Thank you for your interest in contributing to node-red-python-tasks! This docum
    - [AGENTS.md](./AGENTS.md) - Development conventions and setup
 
 2. **Set up the development environment**:
-   - Follow the instructions in [Phase 0 - Development Environment](./ROADMAP.md#phase-0---development-environment)
-   - Use `docker compose up -d` to start the development environment
+   - Follow [Developer setup](./README.md#developer-setup) in the README
    - The development environment includes Node-RED with this package installed in development mode
 
 3. **Check the current phase**:
    - This project follows a strict phased development approach
-   - Only implement features that belong to the current phase (Phase 1 - MVP)
+   - Only implement features that belong to the current phase (see [README](./README.md))
    - If you have an idea for a feature in a later phase, please file an issue rather than implementing it
 
 ## Development Workflow
@@ -110,8 +109,7 @@ This project makes several deliberate architectural choices:
 1. **Pixi as an implementation detail**: Users interact with "Python environments", not directly with pixi
 2. **Persistent worker processes**: python-function nodes share a worker process per environment for low latency
 3. **JSON-lines protocol**: Transport-agnostic protocol that can be extended to sockets in Phase 3
-4. **Single-threaded synchronous workers**: Simple, predictable behavior that processes one request at a time
-5. **Containerized development**: Ensures reproducible development and testing environments
+4. **Containerized development**: Ensures reproducible development and testing environments
 
 Please respect these architectural decisions when contributing.
 

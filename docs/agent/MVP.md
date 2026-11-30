@@ -54,10 +54,10 @@ Do not implement, and do not add configuration fields in anticipation of:
 
 - Containerised or remote execution (Phases 3 and 5).
 - Direct TOML file editing in the node UI (Phase 2).
-- Input/output schema validation (Phase 2).
 - Multiple workers per environment, or any concurrency beyond what one worker provides (Phase 2).
-- Streaming or generator support (Phase 2).
-- Binary or non-JSON payload optimisation (Phase 2).
+- Input/output schema validation (Phase 6).
+- Streaming or generator support (Phase 6).
+- Binary or non-JSON payload optimisation (Phase 6).
 - File-path or `module:function` reference options.
 
 If a requirement below seems to need one of these, stop and raise it rather than implementing it.
