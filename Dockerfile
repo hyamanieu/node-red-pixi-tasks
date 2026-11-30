@@ -1,7 +1,17 @@
-FROM nodered/node-red:5.0.9-debian
+# Base Node-RED runtime. The default is what developers run (compose.yml); CI
+# overrides it to test the package against several Node-RED versions, e.g.
+# nodered/node-red:4.1-debian, nodered/node-red:5-debian, nodered/node-red:latest-debian
+ARG NODE_RED_IMAGE=nodered/node-red:5.0.9-debian
+FROM ${NODE_RED_IMAGE}
 
 # Switch to root to perform installation
 USER root
+
+# The package's preinstall script bootstraps pixi with `curl | sh`, and the
+# slimmer Node-RED base images do not all ship curl, so make sure it is there
+RUN command -v curl >/dev/null 2>&1 || (apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*)
 
 # Copy package.json and entrypoint first
 COPY package.json /data/node-red-node-red-python-tasks/

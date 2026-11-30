@@ -1,7 +1,14 @@
 name: CI
 
-# This workflow replicates what a developer does locally with 
-#`docker compose exec node-red npm test`.
+# This workflow replicates what a developer does locally with
+# `docker compose exec node-red npm test`, for each supported combination of
+# Node-RED version and Python version.
+#
+# The Python side of the suite runs inside the pixi environment pinned by
+# pixi.toml (see test/helpers/python-interpreter.js), so the matrix selects a
+# Python version with NRPYRUN_TEST_PYTHON_ENV and nothing else. Node-RED comes
+# from a container image, and node-red@<version> is installed over the
+# devDependency so the tests load the Node-RED version of that image.
 
 on:
   pull_request:
@@ -13,10 +20,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Tests
+  package:
+    name: Validate package structure
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -24,20 +31,59 @@ jobs:
       - name: Validate package structure
         run: node .agents/skills/node-red-packaging-publishing/scripts/validate-package.js .
 
+  test:
+    name: Node-RED ${{ matrix.node_red }} / Python ${{ matrix.python }}${{ matrix.advisory && ' (advisory)' || '' }}
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The advisory leg (newest Node-RED and a Python that may not exist yet)
+    # reports its result without failing the workflow.
+    continue-on-error: ${{ matrix.advisory == true }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node_red: '4.1'
+            image: nodered/node-red:4.1-debian
+            python: py312
+          - node_red: '4.1'
+            image: nodered/node-red:4.1-debian
+            python: py314
+          - node_red: '5'
+            image: nodered/node-red:5-debian
+            python: py312
+          - node_red: '5'
+            image: nodered/node-red:5-debian
+            python: py314
+          - node_red: 'latest'
+            image: nodered/node-red:latest-debian
+            python: py315
+            advisory: true
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Build the dev container image
-        run: docker build -t node-red-python-tasks-ci .
+        run: |
+          docker build \
+            --build-arg NODE_RED_IMAGE=${{ matrix.image }} \
+            -t node-red-python-tasks-ci .
 
       # Run as root: the GitHub checkout is owned by the runner user, and the
       # container must be able to write node_modules into the mounted repo.
       # --ignore-scripts: pixi is already installed in the image at PIXI_HOME,
       # so the package's preinstall (pixi bootstrap) is unnecessary here.
+      # node-red@<matrix> replaces the devDependency so the runtime specs load
+      # the Node-RED version of the image, not the one pinned in package.json.
       - name: Run the test suite in the container
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: |
           docker run --rm \
             --user root \
+            -e NRPYRUN_TEST_PYTHON_ENV=${{ matrix.python }} \
             -v "$GITHUB_WORKSPACE:/data/node-red-node-red-python-tasks" \
             -w /data/node-red-node-red-python-tasks \
             --entrypoint /bin/sh \
             node-red-python-tasks-ci \
-            -c "npm install --include=dev --no-audit --no-fund --ignore-scripts && npm test"
+            -c "npm install --include=dev --no-audit --no-fund --ignore-scripts \
+                && npm install --no-save --no-audit --no-fund --ignore-scripts node-red@${{ matrix.node_red }} \
+                && npm test"
