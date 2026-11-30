@@ -82,6 +82,20 @@ To pick up changes, restart Node-RED via the editor menu or run:
 docker compose restart node-red
 ```
 
+## Scratch files
+
+Throwaway work stays inside the repository, never in `/tmp` or elsewhere on the host: probe scripts,
+redirected test output, one-off checks, downloaded data, notes.
+
+- Use `.scratch/` at the repo root. It is gitignored; create it with `mkdir -p .scratch`.
+- Inside the dev container it is the same folder, `/data/node-red-node-red-python-tasks/.scratch/`,
+  because the repository is mounted. Paths in commands can use either form.
+- Before `npm install`-ing anything there, put a `{"private": true}` `package.json` in `.scratch/`:
+  without one npm walks up to the package's own manifest and adds your probe dependency to the
+  package's `dependencies`, which is exactly what this project does not want.
+- Delete it when the task is done: `rm -rf .scratch`. Leave nothing behind, and never commit anything
+  from it, reference it from `package.json`, or rely on it being there.
+
 ## Running tests and code (no local Node.js)
 
 The host has no `node` on PATH — run everything inside the dev container:
@@ -99,9 +113,9 @@ docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks &&
 # Python layer only
 docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python pixi run -e py314 python -m unittest discover -s python/tests -v'
 
-# long runs: redirect to a file inside the container, then read it
+# long runs: redirect into .scratch/ (never /tmp), then read it
 # (piping through `docker compose exec` can stall until the tool timeout)
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && timeout 100 npx mocha test/**/*_spec.js > /tmp/t.txt 2>&1; grep -E "passing|failing" /tmp/t.txt'
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && mkdir -p .scratch && timeout 100 npx mocha test/**/*_spec.js > .scratch/mocha.txt 2>&1; grep -E "passing|failing" .scratch/mocha.txt'
 
 # docker logs runs on the HOST, not inside the container (no docker socket there)
 docker logs node-red-dev
@@ -233,6 +247,10 @@ there, but they *may* — do not hide it from anyone who looks.
 - **Dependencies:** no new runtime npm dependency without justification in the PR description. The
   package must stay light enough to install on a gateway.
 - **Tests:** `node-red-node-test-helper` with mocha, in `test/`. New behaviour needs a test. Pure-Python worker logic (`python/nrpyrun_worker`) is unit-tested with stdlib `unittest` in `python/tests/`, run by `npm test` via `scripts/run-python-tests.js`; process-boundary behaviour stays in the mocha spawn specs. Both layers get their interpreter from `test/helpers/python-interpreter.js` — the pixi environment pinned by `test/pixi.toml` (Python 3.14 by default, `NRPYRUN_TEST_PYTHON_ENV` to pick another, `NRPYRUN_TEST_PYTHON` to bypass pixi) — never from bare `python3` on PATH. A host without pixi skips the Python tests; an explicitly requested environment that cannot start fails.
+- **Branches:** one branch per roadmap item, named `phase<N>/<item>`
+  (`phase2/multithreading`, `phase2/toml-editing`), branched from the previous item's branch. Never
+  stack a second item onto a branch that already carries one: create the branch before the first
+  commit of the new item, and keep the finished item's branch history clean.
 - **Commits:** logical units, meaningful messages. Do not squash an entire task into one commit.
 - **Style:** match the surrounding code. No reformatting of files you are not otherwise changing.
 

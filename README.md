@@ -10,7 +10,7 @@ Roadmap status:
 
 - [x] **Phase 0:** containerised development environment
 - [x] **Phase 1:** local execution (MVP): call Python functions and commands from your flows
-- [ ] **Phase 2:** ergonomics (parallel call processing done, direct TOML editing still to come)
+- [ ] **Phase 2:** ergonomics (parallel call processing and direct TOML editing, unreleased)
 - [ ] **Phase 3:** container execution
 - [ ] **Phase 4:** orchestrator-backed execution (optional)
 - [ ] **Phase 5:** cloud execution
@@ -61,7 +61,9 @@ line and parsing stdout by hand.
 ## Three nodes
 
 - `python-workspace` (configuration node): describes a Python environment, meaning which packages it
-  needs and where it runs. Owned once, referenced by many nodes.
+  needs and where it runs. Owned once, referenced by many nodes. Its dependencies can be listed one
+  per line, or the environment can be defined by writing its complete manifest (`pixi.toml`) for
+  cases the list cannot express, such as extra channels, several platforms or optional features.
 - `python-function`: references a `python-workspace` and stores a Python function body as text, authored
   in the edit dialog (like Node-RED's core function node, but Python). You can also list modules to
   pre-import, so the function body can use them without import statements.
@@ -82,7 +84,7 @@ conda-forge and writes a lockfile. That lockfile is what makes an environment re
 compiled and system-level libraries that `pip` and `venv` cannot, so you can rebuild the same
 environment inside a container image or on a remote machine from the definition you used locally.
 
-If you already maintain a `pixi.toml`, point the config node at it and it will be used as-is. If you
+If you already maintain a `pixi.toml`, paste it into the config node and it is used as-is. If you
 do not, declare your dependencies in the node and one is generated for you. Either way, you never
 have to think about pixi, though it is also the reason the same flow can run unchanged on three very
 different machines.

@@ -14,6 +14,7 @@ describe('python-workspace node', function() {
     let rootDir;
     let savedEnvDir;
     let constructors;
+    let routes;
     let RED;
 
     // Stubs installed per-test so the node never spawns pixi in unit tests
@@ -22,6 +23,7 @@ describe('python-workspace node', function() {
 
     function createMockRED(settings) {
         constructors = {};
+        routes = {};
         return {
             nodes: {
                 createNode: function(node, config) {
@@ -49,6 +51,17 @@ describe('python-workspace node', function() {
                     constructors[type] = constructor;
                 }
             },
+            // The editor asks for the manifest over the admin API
+            httpAdmin: {
+                get: function(route, ...handlers) {
+                    routes[route] = handlers[handlers.length - 1];
+                }
+            },
+            auth: {
+                needsPermission: function() {
+                    return function(req, res, next) { if (next) { next(); } };
+                }
+            },
             settings: settings || {},
             _: function(key) {
                 return key;
@@ -59,6 +72,23 @@ describe('python-workspace node', function() {
                 error: function() {}
             }
         };
+    }
+
+    // Call an admin route the way Express would, resolving with the response
+    function callRoute(route, query) {
+        return new Promise(function(resolve) {
+            const res = {
+                statusCode: 200,
+                status: function(code) {
+                    this.statusCode = code;
+                    return this;
+                },
+                json: function(body) {
+                    resolve({ statusCode: this.statusCode, body: body });
+                }
+            };
+            routes[route]({ query: query }, res);
+        });
     }
 
     // Stub createProject so no pixi command runs; returns a workspace dir
@@ -156,6 +186,160 @@ describe('python-workspace node', function() {
             expect(calls).to.have.lengthOf(0);
             expect(node.isValid()).to.be.false;
             expect(node.workerStatus).to.equal('error');
+        });
+    });
+
+    describe('TOML definition mode', function() {
+        const MANIFEST = [
+            '[workspace]',
+            'name = "Toml Env"',
+            'channels = ["conda-forge"]',
+            'platforms = ["linux-64"]',
+            '',
+            '[dependencies]',
+            'python = "3.12.*"',
+            'numpy = ">=2.0"',
+            ''
+        ].join('\n');
+
+        async function makeNode(config) {
+            stubCreateProject([]);
+            stubWorkerStart();
+            RED = createMockRED({});
+            workspaceNodeModule(RED);
+            const node = new constructors['python-workspace'](Object.assign({
+                id: 'node-toml',
+                name: 'Toml Env',
+                environment: 'default'
+            }, config));
+            await settle(node);
+            return node;
+        }
+
+        it('should hand the manifest to createProject and record the mode', async function() {
+            const calls = [];
+            stubCreateProject(calls);
+            stubWorkerStart();
+            RED = createMockRED({});
+            workspaceNodeModule(RED);
+
+            const node = new constructors['python-workspace']({
+                id: 'node-toml',
+                name: 'Toml Env',
+                definitionMode: 'toml',
+                manifest: MANIFEST,
+                dependencies: '',
+                environment: 'default'
+            });
+            await settle(node);
+
+            expect(calls).to.have.lengthOf(1);
+            // no dependency list: the manifest defines what gets installed, the
+            // node name is what names the workspace folder
+            expect(calls[0].deps).to.deep.equal([]);
+            expect(calls[0].options).to.deep.equal({ nodeId: 'node-toml', manifest: MANIFEST });
+            expect(node.projectDir).to.equal(path.join(rootDir, 'Toml-Env'));
+            expect(node.isValid()).to.be.true;
+
+            const meta = ProjectManager.readWorkspaceMeta(node.projectDir);
+            expect(meta.definitionMode).to.equal('toml');
+            expect(meta.name).to.equal('Toml Env');
+        });
+
+        it('should reject an empty manifest without creating a workspace', async function() {
+            const calls = [];
+            stubCreateProject(calls);
+            stubWorkerStart();
+            RED = createMockRED({});
+            workspaceNodeModule(RED);
+
+            const node = new constructors['python-workspace']({
+                id: 'node-blank-toml',
+                name: 'Blank',
+                definitionMode: 'toml',
+                manifest: '   \n  ',
+                // a dependency list must not rescue a manifest-mode node
+                dependencies: 'python=3.12',
+                environment: 'default'
+            });
+            await settle(node);
+
+            expect(calls).to.have.lengthOf(0);
+            expect(node.workerStatus).to.equal('error');
+            expect(node.lastError).to.match(/manifest/i);
+        });
+
+        it('should keep using the dependency list in the default simple mode', async function() {
+            const node = await makeNode({ dependencies: 'python=3.12\nnumpy' });
+
+            expect(node.definitionMode).to.equal('simple');
+            const meta = ProjectManager.readWorkspaceMeta(node.projectDir);
+            expect(meta.definitionMode).to.equal('simple');
+            expect(meta.dependencies).to.deep.equal(['python=3.12', 'numpy']);
+        });
+
+        it('should restore a manifest-defined workspace into the flow file with its manifest', function() {
+            const wsDir = path.join(rootDir, 'Toml-Env');
+            fs.mkdirSync(wsDir, { recursive: true });
+            fs.writeFileSync(path.join(wsDir, 'pixi.toml'), MANIFEST);
+            fs.writeFileSync(ProjectManager.getWorkspaceMetaPath(wsDir), JSON.stringify({
+                id: 'node-toml-kept',
+                name: 'Toml Env',
+                dependencies: [],
+                definitionMode: 'toml'
+            }));
+
+            const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nr-userdir-'));
+            const flowsPath = path.join(userDir, 'test-flows.json');
+            fs.writeFileSync(flowsPath, JSON.stringify([]));
+
+            try {
+                RED = createMockRED({ userDir, flowFile: 'test-flows.json' });
+                workspaceNodeModule(RED);
+
+                const flows = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
+                const nodes = flows.filter(n => n.type === 'python-workspace');
+                expect(nodes).to.have.lengthOf(1);
+                expect(nodes[0].definitionMode).to.equal('toml');
+                // the manifest comes from the workspace itself, which stays the
+                // source of truth, not from a copy in the metadata file
+                expect(nodes[0].manifest).to.equal(MANIFEST);
+            } finally {
+                fs.rmSync(userDir, { recursive: true, force: true });
+            }
+        });
+    });
+
+    describe('manifest endpoint', function() {
+        const ROUTE = '/python-workspaces/manifest';
+
+        it('should return the manifest the workspace already has', async function() {
+            const manifest = '[workspace]\nname = "Toml Env"\n\n[dependencies]\npython = "3.12.*"\n';
+            const wsDir = path.join(rootDir, 'Toml-Env');
+            fs.mkdirSync(wsDir, { recursive: true });
+            fs.writeFileSync(path.join(wsDir, 'pixi.toml'), manifest);
+            fs.writeFileSync(ProjectManager.getWorkspaceMetaPath(wsDir), JSON.stringify({ id: 'node-toml', name: 'Toml Env' }));
+
+            RED = createMockRED({});
+            workspaceNodeModule(RED);
+
+            const response = await callRoute(ROUTE, { nodeId: 'node-toml', name: 'Toml Env' });
+
+            expect(response.statusCode).to.equal(200);
+            expect(response.body).to.deep.equal({ source: 'workspace', manifest: manifest });
+        });
+
+        it('should return a starter manifest when the workspace does not exist yet', async function() {
+            RED = createMockRED({});
+            workspaceNodeModule(RED);
+
+            const response = await callRoute(ROUTE, { nodeId: 'never-deployed', name: 'Fresh Env', dependencies: 'numpy>=2.0' });
+
+            expect(response.statusCode).to.equal(200);
+            expect(response.body.source).to.equal('template');
+            expect(response.body.manifest).to.contain('[workspace]');
+            expect(response.body.manifest).to.contain('numpy = ">=2.0"');
+            expect(response.body.manifest).to.contain('python = "*"');
         });
     });
 
