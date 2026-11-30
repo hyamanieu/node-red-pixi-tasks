@@ -111,11 +111,19 @@ Driven by whatever Phase 1 users complain about first. Two items, in rough prior
   process rebuilds a redefined function from its source, keyed by a definition version. Covered by
   `test/lib/worker_modes_spec.js` (spawns the real worker), `python/tests/` (stdlib unittest) and
   `examples/parallel_task_test.json`.
-- [ ] Direct TOML editing: a text field in the node UI for writing the complete `pixi.toml` content,
-  for users who want direct control over their environment definition.
+- [x] Direct TOML editing: the workspace node has a **Define the environment by** choice between the
+  simple dependency list and writing the complete `pixi.toml` in a TOML-highlighted editor. The
+  manifest is written to the workspace and installed with `pixi install` (never `pixi add`, which
+  would rewrite it); a workspace that already exists hands its own `pixi.toml` to the editor, so
+  switching modes shows the file that is really in use. The two editors are not convertible, and the
+  dialog says so where the field is read: saving a manifest takes over the environment definition,
+  and going back to the dependency list discards that text. Covered by
+  `test/lib/project-manager_spec.js` (creation from a manifest, with the real pixi CLI for one case)
+  and `test/nodes/python-workspace_spec.js` (mode, validation, startup reconciliation, the manifest
+  endpoint the editor reads), with the dependency-list tests left as they were.
 
 Nothing in Phase 2 is released: the parallel execution above still has to survive contact with real
-flows, and the TOML field is not written yet.
+flows.
 
 ## Phase 3: Container execution
 
