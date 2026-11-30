@@ -22,6 +22,39 @@ module.exports = function(RED) {
     }
 
     /**
+     * Editor support for direct manifest editing: hand back the pixi.toml the
+     * workspace already has, so switching the node to manifest mode shows the
+     * file that is really in use instead of an empty editor. When the workspace
+     * does not exist yet, render a starter manifest from the node's dependency
+     * list instead.
+     */
+    if (RED.httpAdmin && typeof RED.httpAdmin.get === 'function') {
+        const manifestHandlers = [];
+        if (RED.auth && typeof RED.auth.needsPermission === 'function') {
+            manifestHandlers.push(RED.auth.needsPermission('python-workspace.read'));
+        }
+        manifestHandlers.push(function(req, res) {
+            try {
+                const name = typeof req.query.name === 'string' ? req.query.name : '';
+                const nodeId = typeof req.query.nodeId === 'string' ? req.query.nodeId : '';
+                const dependencies = typeof req.query.dependencies === 'string'
+                    ? req.query.dependencies.split('\n').map(dep => dep.trim()).filter(dep => dep.length > 0)
+                    : [];
+                const projectDir = ProjectManager.findWorkspaceDirFor({ nodeId, name, dependencies });
+                const manifest = projectDir ? ProjectManager.readManifest(projectDir) : null;
+                if (manifest !== null) {
+                    res.json({ source: 'workspace', manifest: manifest });
+                } else {
+                    res.json({ source: 'template', manifest: ProjectManager.renderManifest(name, dependencies) });
+                }
+            } catch (err) {
+                res.status(500).json({ error: err.message });
+            }
+        });
+        RED.httpAdmin.get('/python-workspaces/manifest', ...manifestHandlers);
+    }
+
+    /**
      * Python Workspace Configuration Node
      * Defines a Python workspace by listing dependencies, internally manages a pixi project
      */
@@ -31,6 +64,10 @@ module.exports = function(RED) {
         // Store configuration
         this.name = config.name || '';
         this.dependencies = config.dependencies || '';
+        // How the environment is defined: 'simple' lists the packages, 'toml'
+        // holds the complete pixi.toml manifest the user wrote
+        this.definitionMode = config.definitionMode === 'toml' ? 'toml' : 'simple';
+        this.manifest = typeof config.manifest === 'string' ? config.manifest : '';
         this.environment = config.environment || 'default';
         this.startupTimeout = parseInt(config.startupTimeout) || 120000;
         // How the worker executes calls: 'auto' lets the worker choose from
@@ -74,17 +111,27 @@ module.exports = function(RED) {
      * @returns {Promise<boolean>} - true if valid
      */
     PythonWorkspaceNode.prototype.validateConfig = async function() {
-        // Check if dependencies are provided
-        if (!this.dependencies || this.dependencies.trim().length === 0) {
+        const useManifest = this.definitionMode === 'toml';
+
+        // Check the field the chosen definition mode actually uses
+        if (useManifest) {
+            if (!this.manifest || this.manifest.trim().length === 0) {
+                this.error(RED._('python-workspace.errors.noManifest', { defaultValue: 'A pixi.toml manifest is required when the workspace is defined by its manifest' }));
+                this.workerStatus = 'error';
+                return false;
+            }
+        } else if (!this.dependencies || this.dependencies.trim().length === 0) {
             this.error(RED._('python-workspace.errors.noDependencies', { defaultValue: 'At least one dependency is required' }));
             this.workerStatus = 'error';
             return false;
         }
 
-        // Parse dependencies from newline-separated string
+        // Parse dependencies from newline-separated string. In manifest mode
+        // they only name the workspace folder and seed the editor; which
+        // packages get installed comes from the manifest itself.
         const deps = this.parseDependencies();
-        
-        if (deps.length === 0) {
+
+        if (!useManifest && deps.length === 0) {
             this.error(RED._('python-workspace.errors.invalidDependencies', { defaultValue: 'Invalid dependency specifications' }));
             this.workerStatus = 'error';
             return false;
@@ -96,13 +143,18 @@ module.exports = function(RED) {
             // persistent across restarts and redeploys. The node id lets
             // createProject detect a rename: the previous folder is renamed
             // instead of leaving an orphan behind.
-            this.projectDir = await ProjectManager.createProject(this.name, deps, { nodeId: this.id });
+            const projectOptions = { nodeId: this.id };
+            if (useManifest) {
+                projectOptions.manifest = this.manifest;
+            }
+            this.projectDir = await ProjectManager.createProject(this.name, deps, projectOptions);
             // Record which config node owns the workspace, so the workspace can
             // be represented as a config node again if the flow file is lost
             await ProjectManager.saveWorkspaceMeta(this.projectDir, {
                 id: this.id,
                 name: this.name,
                 dependencies: deps,
+                definitionMode: this.definitionMode,
                 environment: this.environment,
                 startupTimeout: this.startupTimeout,
                 workerMode: this.workerMode
@@ -115,7 +167,11 @@ module.exports = function(RED) {
                 this.workerStatus = 'stopped';
                 return false;
             }
-            this.log(`Workspace ready at ${this.projectDir} (environment ${this.environment}, dependencies: ${deps.join(', ')})`);
+            if (useManifest) {
+                this.log(`Workspace ready at ${this.projectDir} (environment ${this.environment}, defined by its pixi.toml manifest)`);
+            } else {
+                this.log(`Workspace ready at ${this.projectDir} (environment ${this.environment}, dependencies: ${deps.join(', ')})`);
+            }
             this.workerStatus = 'valid';
             return true;
         } catch (err) {

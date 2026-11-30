@@ -100,6 +100,187 @@ describe('ProjectManager', function() {
         });
     });
 
+    describe('createProject from a TOML manifest', function() {
+        // Never invoke the real pixi CLI here: record what would run instead
+        let originalRunPixi;
+        let pixiCalls;
+
+        const MANIFEST = [
+            '[workspace]',
+            'name = "toml-env"',
+            'channels = ["conda-forge"]',
+            'platforms = ["linux-64"]',
+            '',
+            '[dependencies]',
+            'python = "3.12.*"',
+            'numpy = ">=2.0"',
+            ''
+        ].join('\n');
+
+        beforeEach(function() {
+            originalRunPixi = ProjectManager.runPixi;
+            pixiCalls = [];
+            ProjectManager.runPixi = async function(args, cwd) {
+                pixiCalls.push({ args: args, cwd: cwd });
+            };
+        });
+
+        afterEach(function() {
+            ProjectManager.runPixi = originalRunPixi;
+        });
+
+        it('should write the manifest and install it, without running pixi add', async function() {
+            const projectDir = await ProjectManager.createProject('toml-env', [], { manifest: MANIFEST });
+
+            expect(projectDir).to.equal(path.join(rootDir, 'toml-env'));
+            expect(fs.readFileSync(path.join(projectDir, 'pixi.toml'), 'utf8')).to.equal(MANIFEST);
+            // one install of the manifest, no init and no add: both would
+            // rewrite the manifest the user is editing
+            expect(pixiCalls.map(c => c.args)).to.deep.equal([['install']]);
+            expect(pixiCalls[0].cwd).to.equal(projectDir);
+        });
+
+        it('should overwrite a manifest the workspace already had', async function() {
+            const projectDir = path.join(rootDir, 'toml-env');
+            fs.mkdirSync(projectDir, { recursive: true });
+            fs.writeFileSync(path.join(projectDir, 'pixi.toml'), '[project]\nname = "generated"\n');
+
+            await ProjectManager.createProject('toml-env', [], { manifest: MANIFEST });
+
+            expect(fs.readFileSync(path.join(projectDir, 'pixi.toml'), 'utf8')).to.equal(MANIFEST);
+        });
+
+        it('should install again without rewriting a manifest that did not change', async function() {
+            await ProjectManager.createProject('toml-env', [], { manifest: MANIFEST });
+            const manifestPath = path.join(rootDir, 'toml-env', 'pixi.toml');
+            const firstWrite = fs.statSync(manifestPath).mtimeMs;
+
+            await ProjectManager.createProject('toml-env', [], { manifest: MANIFEST });
+
+            expect(fs.statSync(manifestPath).mtimeMs).to.equal(firstWrite);
+            // the install still runs, so a lost lockfile is regenerated
+            expect(pixiCalls.map(c => c.args[0])).to.deep.equal(['install', 'install']);
+        });
+
+        it('should keep the plain dependency list path when no manifest is given', async function() {
+            // the simple mode is unchanged: pixi init creates the workspace,
+            // pixi add records the dependencies
+            await ProjectManager.createProject('simple-env', ['numpy']);
+
+            expect(pixiCalls.map(c => c.args)).to.deep.equal([['init', 'simple-env'], ['add', 'numpy']]);
+        });
+
+        it('should remove a half-built workspace when installing a new manifest fails', async function() {
+            ProjectManager.runPixi = async function() {
+                throw new Error('pixi install exited with code 1: invalid manifest');
+            };
+
+            let rejected = null;
+            try {
+                await ProjectManager.createProject('bad-toml', [], { manifest: MANIFEST });
+            } catch (err) {
+                rejected = err;
+            }
+
+            expect(rejected).to.not.be.null;
+            expect(rejected.message).to.match(/pixi install/);
+            expect(fs.readdirSync(rootDir)).to.have.lengthOf(0);
+        });
+
+        it('should keep an existing workspace when installing its new manifest fails', async function() {
+            const projectDir = path.join(rootDir, 'toml-env');
+            fs.mkdirSync(projectDir, { recursive: true });
+            fs.writeFileSync(path.join(projectDir, 'pixi.toml'), MANIFEST);
+            ProjectManager.runPixi = async function() {
+                throw new Error('pixi install exited with code 1: invalid manifest');
+            };
+
+            let rejected = null;
+            try {
+                await ProjectManager.createProject('toml-env', [], { manifest: MANIFEST });
+            } catch (err) {
+                rejected = err;
+            }
+
+            // the failure is reported to the node, and the manifest the user
+            // saved stays on disk so the error is not silently undone
+            expect(rejected).to.not.be.null;
+            expect(fs.existsSync(projectDir)).to.be.true;
+            expect(fs.readFileSync(path.join(projectDir, 'pixi.toml'), 'utf8')).to.equal(MANIFEST);
+        });
+
+        it('should normalise line endings before writing the manifest', async function() {
+            const projectDir = await ProjectManager.createProject('toml-env', [], {
+                manifest: MANIFEST.replace(/\n/g, '\r\n')
+            });
+
+            expect(fs.readFileSync(path.join(projectDir, 'pixi.toml'), 'utf8')).to.equal(MANIFEST);
+        });
+    });
+
+    describe('manifest helpers', function() {
+        it('should read the manifest of a workspace, whichever format it uses', function() {
+            const tomlDir = path.join(rootDir, 'with-pixi-toml');
+            fs.mkdirSync(tomlDir, { recursive: true });
+            fs.writeFileSync(path.join(tomlDir, 'pixi.toml'), '[workspace]\n');
+
+            const pyprojectDir = path.join(rootDir, 'with-pyproject');
+            fs.mkdirSync(pyprojectDir, { recursive: true });
+            fs.writeFileSync(path.join(pyprojectDir, 'pyproject.toml'), '[project]\n');
+
+            const emptyDir = path.join(rootDir, 'no-manifest');
+            fs.mkdirSync(emptyDir, { recursive: true });
+
+            expect(ProjectManager.getManifestPath(tomlDir)).to.equal(path.join(tomlDir, 'pixi.toml'));
+            expect(ProjectManager.readManifest(tomlDir)).to.equal('[workspace]\n');
+            expect(ProjectManager.readManifest(pyprojectDir)).to.equal('[project]\n');
+            expect(ProjectManager.getManifestPath(emptyDir)).to.be.null;
+            expect(ProjectManager.readManifest(emptyDir)).to.be.null;
+            expect(ProjectManager.readManifest(null)).to.be.null;
+        });
+
+        it('should render a starter manifest from the dependency list', function() {
+            const manifest = ProjectManager.renderManifest('My Env', ['python=3.12', 'numpy>=2.0,<3', 'pandas']);
+
+            expect(manifest).to.contain('[workspace]');
+            expect(manifest).to.contain('name = "My Env"');
+            expect(manifest).to.contain('channels = ["conda-forge"]');
+            expect(manifest).to.contain(`platforms = ["${ProjectManager.getHostPlatform()}"]`);
+            expect(manifest).to.contain('[dependencies]');
+            expect(manifest).to.contain('python = "3.12"');
+            expect(manifest).to.contain('numpy = ">=2.0,<3"');
+            expect(manifest).to.contain('pandas = "*"');
+        });
+
+        it('should add python to a starter manifest that has no interpreter', function() {
+            // the worker runs inside this environment, so it needs an interpreter
+            expect(ProjectManager.renderManifest('env', ['numpy'])).to.contain('python = "*"');
+            expect(ProjectManager.renderManifest('env', [])).to.contain('python = "*"');
+            // ... unless the list already pins one
+            expect(ProjectManager.renderManifest('env', ['python-freethreading=3.15']))
+                .to.contain('python-freethreading = "3.15"');
+            expect(ProjectManager.renderManifest('env', ['python-freethreading=3.15']))
+                .to.not.contain('python = "*"');
+        });
+
+        it('should find the workspace folder of a config node by id, then by name', function() {
+            const wsDir = path.join(rootDir, 'found-env');
+            fs.mkdirSync(wsDir, { recursive: true });
+            fs.writeFileSync(path.join(wsDir, 'pixi.toml'), '[workspace]\n');
+            fs.writeFileSync(ProjectManager.getWorkspaceMetaPath(wsDir), JSON.stringify({ id: 'node-7', name: 'found-env' }));
+
+            // ownership metadata wins, even when the node was renamed in the editor
+            expect(ProjectManager.findWorkspaceDirFor({ nodeId: 'node-7', name: 'renamed', dependencies: [] }))
+                .to.equal(wsDir);
+            // a node that was never deployed is matched by the folder name
+            expect(ProjectManager.findWorkspaceDirFor({ nodeId: 'never-deployed', name: 'found-env', dependencies: [] }))
+                .to.equal(wsDir);
+            // nothing on disk yet
+            expect(ProjectManager.findWorkspaceDirFor({ name: 'brand-new', dependencies: ['numpy'] }))
+                .to.be.null;
+        });
+    });
+
     describe('createProject rename (config node renamed)', function() {
         // Never invoke the real pixi CLI in these tests
         let originalRunPixi;
@@ -395,6 +576,28 @@ describe('ProjectManager', function() {
             expect(ProjectManager.reconcileFlows('nope', [])).to.equal('nope');
         });
 
+        it('should restore a manifest-defined workspace with the manifest from disk', function() {
+            const manifest = '[workspace]\nname = "toml-env"\n\n[dependencies]\npython = "3.12.*"\n';
+            const ws = makeWorkspace('toml-env', { id: 'node-toml', name: 'toml-env', definitionMode: 'toml' }, manifest);
+
+            const result = ProjectManager.reconcileFlows([], [ws]);
+            const added = result.find(n => n.type === 'python-workspace');
+
+            expect(added.definitionMode).to.equal('toml');
+            expect(added.manifest).to.equal(manifest);
+        });
+
+        it('should restore a dependency-list workspace without a manifest field', function() {
+            const ws = makeWorkspace('simple-env', { id: 'node-simple', name: 'simple-env', dependencies: ['numpy'] });
+
+            const result = ProjectManager.reconcileFlows([], [ws]);
+            const added = result.find(n => n.type === 'python-workspace');
+
+            expect(added).to.not.have.property('definitionMode');
+            expect(added).to.not.have.property('manifest');
+            expect(added.dependencies).to.equal('numpy');
+        });
+
         it('should leave config nodes without a workspace folder untouched (one-directional)', function() {
             // reconciliation goes folders -> config nodes only: a node whose
             // folder is missing is kept (it recreates the folder on deploy),
@@ -561,6 +764,34 @@ describe('ProjectManager', function() {
             expect(fs.existsSync(projectDir)).to.be.true;
             // pixi owns the folder structure: the manifest comes from pixi init
             expect(ProjectManager.hasManifest(projectDir)).to.be.true;
+
+            await ProjectManager.cleanupProject(projectDir);
+            expect(fs.existsSync(projectDir)).to.be.false;
+        });
+
+        it('should create a workspace from a TOML manifest and install it with pixi install', async function() {
+            this.timeout(180000);
+
+            // noarch package, so installing it does not depend on the base
+            // image's C library (musl or glibc)
+            const manifest = [
+                '[workspace]',
+                'name = "env-toml"',
+                'channels = ["conda-forge"]',
+                `platforms = ["${ProjectManager.getHostPlatform()}"]`,
+                '',
+                '[dependencies]',
+                'ca-certificates = "*"',
+                ''
+            ].join('\n');
+            const projectDir = await ProjectManager.createProject('env-toml', [], { manifest: manifest });
+
+            expect(path.dirname(projectDir)).to.equal(rootDir);
+            // the manifest is written as it was given, not rewritten by pixi
+            expect(fs.readFileSync(path.join(projectDir, 'pixi.toml'), 'utf8')).to.equal(manifest);
+            // pixi install resolved it: lockfile and environment both exist
+            expect(fs.existsSync(path.join(projectDir, 'pixi.lock'))).to.be.true;
+            expect(fs.existsSync(path.join(projectDir, '.pixi', 'envs', 'default'))).to.be.true;
 
             await ProjectManager.cleanupProject(projectDir);
             expect(fs.existsSync(projectDir)).to.be.false;

@@ -1,12 +1,99 @@
 <script type="text/javascript">
 (function() {
     'use strict';
+
+    // Node-RED's Ace build ships a fixed set of modes and none of them is TOML.
+    // Define a small one so the manifest editor highlights sections, keys,
+    // strings, numbers and comments instead of showing plain text: once the
+    // module is defined, Ace finds it already loaded and does not try to fetch
+    // a mode-toml.js that does not exist.
+    (function defineTomlMode() {
+        if (!window.ace || typeof window.ace.define !== 'function') { return; }
+        try {
+            window.ace.define('ace/mode/toml_highlight_rules',
+                ['require', 'exports', 'module', 'ace/lib/oop', 'ace/mode/text_highlight_rules'],
+                function(require, exports, module) {
+                    var oop = require('ace/lib/oop');
+                    var TextHighlightRules = require('ace/mode/text_highlight_rules').TextHighlightRules;
+                    var TomlHighlightRules = function() {
+                        this.$rules = {
+                            start: [
+                                { token: 'keyword', regex: /^[ \t]*\[\[?[^\]]*\]\]?/ },
+                                { token: 'variable', regex: /[A-Za-z0-9_.\-]+(?=[ \t]*=)/ },
+                                { token: 'keyword.operator', regex: /=/ },
+                                { token: 'string', regex: /"""[\s\S]*?"""|'''[\s\S]*?'''/ },
+                                { token: 'string', regex: /"(?:[^"\\]|\\.)*"|'[^']*'/ },
+                                { token: 'comment', regex: /#.*$/ },
+                                { token: 'constant.numeric', regex: /\b[+-]?\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b/ },
+                                { token: 'constant.language', regex: /\b(?:true|false)\b/ },
+                                { token: 'variable.language', regex: /\b(?:inf|nan)\b/ }
+                            ]
+                        };
+                        if (typeof this.normalizeRules === 'function') {
+                            this.normalizeRules();
+                        }
+                    };
+                    oop.inherits(TomlHighlightRules, TextHighlightRules);
+                    exports.TomlHighlightRules = TomlHighlightRules;
+                });
+            window.ace.define('ace/mode/toml',
+                ['require', 'exports', 'module', 'ace/lib/oop', 'ace/mode/text', 'ace/mode/toml_highlight_rules'],
+                function(require, exports, module) {
+                    var oop = require('ace/lib/oop');
+                    var TextMode = require('ace/mode/text').Mode;
+                    var TomlHighlightRules = require('ace/mode/toml_highlight_rules').TomlHighlightRules;
+                    var Mode = function() {
+                        this.HighlightRules = TomlHighlightRules;
+                        this.$behaviour = this.$defaultBehaviour;
+                    };
+                    oop.inherits(Mode, TextMode);
+                    (function() {
+                        this.lineCommentStart = '#';
+                        this.$id = 'ace/mode/toml';
+                    }).call(Mode.prototype);
+                    exports.Mode = Mode;
+                });
+            window.__pythonTasksTomlMode = true;
+        } catch (err) {
+            // Highlighting is optional: the editor falls back to another mode
+            console.warn('[python-workspace] Could not define the TOML editor mode', err);
+        }
+    }());
+
+    // Mode for the manifest editor: TOML when the mode above could be defined,
+    // otherwise the INI-like properties mode, which highlights the same shape
+    function tomlEditorMode() {
+        return window.__pythonTasksTomlMode ? 'ace/mode/toml' : 'ace/mode/properties';
+    }
+
+    // The editor instance, shared by the four edit hooks: Node-RED calls them
+    // on the node, and on a plain object when a new configuration node is
+    // cancelled, so they cannot store their state on it
+    var manifestEditor = null;
+    var manifestRequested = false;
+
+    function destroyManifestEditor() {
+        if (manifestEditor) {
+            manifestEditor.destroy();
+            manifestEditor = null;
+        }
+        manifestRequested = false;
+    }
+
     RED.nodes.registerType('python-workspace',{
         category: 'config',
         color: '#306998',
         defaults: {
             name: {value: '', required: true},
-            dependencies: {value: '', required: true},
+            definitionMode: {value: 'simple'},
+            // Only one of the two definitions is required, depending on the
+            // mode, and `required` cannot express that
+            dependencies: {value: '', validate: function(value) {
+                return this.definitionMode === 'toml' || !!(value && value.trim().length > 0);
+            }},
+            manifest: {value: '', validate: function(value) {
+                return this.definitionMode !== 'toml' || !!(value && value.trim().length > 0);
+            }},
             environment: {value: 'default'},
             startupTimeout: {value: 120000, validate:RED.validators.number() },
             workerMode: {value: 'auto'}
@@ -21,6 +108,157 @@
                 type: 'num',
                 types: ['num']
             });
+
+            var that = this;
+            var modeSelect = $('#node-config-input-definitionMode');
+            var manifestInput = $('#node-config-input-manifest');
+            var tip = $('#python-workspace-manifest-tip');
+            var warning = $('#python-workspace-mode-warning');
+
+            destroyManifestEditor();
+            // The mode field is filled by the form builder, but be explicit:
+            // the dialog's visible rows depend on it
+            modeSelect.val(this.definitionMode === 'toml' ? 'toml' : 'simple');
+
+            function currentMode() {
+                return modeSelect.val() === 'toml' ? 'toml' : 'simple';
+            }
+
+            function ensureEditor() {
+                if (manifestEditor) {
+                    return manifestEditor;
+                }
+                manifestEditor = RED.editor.createEditor({
+                    id: 'node-config-input-manifest-editor',
+                    mode: tomlEditorMode(),
+                    lineNumbers: true,
+                    stateId: RED.editor.generateViewStateId('node', that, 'manifest'),
+                    value: manifestInput.val() || ''
+                });
+                return manifestEditor;
+            }
+
+            function setTip(text) {
+                tip.text(text);
+            }
+
+            function warningText() {
+                // The two editors are not convertible in either direction: say
+                // what is lost right where the user reads the field
+                return currentMode() === 'toml'
+                    ? 'This manifest replaces the dependency list. Going back to the simple editor discards this text, so you cannot return to it once you have written your own manifest.'
+                    : 'The simple editor discards the manifest text stored in this node. The pixi.toml already on the workspace is left untouched.';
+            }
+
+            function hasManifestText() {
+                return (manifestInput.val() || '').trim().length > 0 ||
+                       !!(manifestEditor && manifestEditor.getValue().trim().length > 0);
+            }
+
+            // Show the manifest the workspace already has, so switching to TOML
+            // starts from the file that is really in use rather than a blank box
+            function loadManifest() {
+                if (manifestRequested || !manifestEditor || manifestEditor.getValue().trim().length > 0) {
+                    return;
+                }
+                manifestRequested = true;
+                setTip('Reading the manifest already on the workspace...');
+                var apiRoot = (RED.settings && RED.settings.apiRootUrl) || '';
+                $.getJSON(apiRoot + 'python-workspaces/manifest', {
+                    name: $('#node-config-input-name').val() || '',
+                    nodeId: that.id || '',
+                    dependencies: $('#node-config-input-dependencies').val() || ''
+                }).done(function(result) {
+                    if (!result || typeof result.manifest !== 'string' || !manifestEditor) {
+                        return;
+                    }
+                    // Never overwrite what the user typed while the request was in flight
+                    if (manifestEditor.getValue().trim().length > 0) {
+                        return;
+                    }
+                    manifestEditor.setValue(result.manifest, -1);
+                    if (result.source === 'workspace') {
+                        setTip('Loaded the pixi.toml this workspace already has. Saving replaces it with the manifest above.');
+                        RED.notify('Loaded the pixi.toml already present on this workspace. From now on the manifest defines the environment, and you cannot go back to the simple editor without losing it.', 'warning');
+                    } else {
+                        setTip('Started from a manifest generated from the dependency list. Saving installs it as the definition of this workspace.');
+                    }
+                }).fail(function() {
+                    manifestRequested = false;
+                    setTip('Could not read the manifest of the workspace. Write the manifest here, or cancel and reopen this dialog.');
+                });
+            }
+
+            function showMode(announce) {
+                var useManifest = currentMode() === 'toml';
+                $('#python-workspace-dependencies-row').toggle(!useManifest);
+                $('#python-workspace-manifest-row, #python-workspace-manifest-editor-row').toggle(useManifest);
+                // Warn about lost text only when there is text to lose
+                $('#python-workspace-mode-warning-row').toggle(useManifest || hasManifestText());
+                warning.text(warningText());
+                if (!useManifest) {
+                    return;
+                }
+                ensureEditor().resize();
+                loadManifest();
+                if (announce) {
+                    RED.notify('The manifest now defines this workspace. You cannot go back to the simple editor without losing what you write here.', 'warning');
+                }
+            }
+
+            modeSelect.on('change', function() {
+                var useManifest = currentMode() === 'toml';
+                if (!useManifest && hasManifestText()) {
+                    RED.notify('Switching to the simple editor discards the manifest text in this node when you save. The pixi.toml already on the workspace is left as it is.', 'warning');
+                }
+                showMode(useManifest);
+            });
+
+            // The expand button mirrors the python-function dialog: the same
+            // editor, full screen, value copied back with the cursor preserved
+            RED.popover.tooltip($('#python-workspace-manifest-expand'), RED._('node-red:common.label.expand'));
+            $('#python-workspace-manifest-expand').on('click', function(e) {
+                e.preventDefault();
+                if (!manifestEditor) {
+                    return;
+                }
+                var value = manifestEditor.getValue();
+                manifestEditor.saveView();
+                RED.editor.editText({
+                    // The full-screen editor prefixes this with 'ace/mode/',
+                    // so it takes the bare language name
+                    mode: 'toml',
+                    value: value,
+                    stateId: RED.editor.generateViewStateId('node', that, 'manifest'),
+                    width: 'Infinity',
+                    focus: true,
+                    complete: function(v) {
+                        manifestEditor.setValue(v, -1);
+                        setTimeout(function() {
+                            manifestEditor.restoreView();
+                            manifestEditor.focus();
+                        }, 250);
+                    }
+                });
+            });
+
+            showMode(false);
+        },
+        oneditsave: function() {
+            var useManifest = $('#node-config-input-definitionMode').val() === 'toml';
+            if (useManifest) {
+                if (manifestEditor) {
+                    $('#node-config-input-manifest').val(manifestEditor.getValue());
+                }
+            } else {
+                // Going back to the dependency list loses the manifest text, and
+                // that is what the node stores: the file on the workspace stays
+                $('#node-config-input-manifest').val('');
+            }
+            destroyManifestEditor();
+        },
+        oneditcancel: function() {
+            destroyManifestEditor();
         }
     });
 }());
@@ -33,9 +271,31 @@
         <div class="form-tip">The Python environment is stored on the Node-RED host in a folder named after this name, and survives restarts.</div>
     </div>
     <div class="form-row">
+        <label for="node-config-input-definitionMode"><i class="fa fa-pencil"></i> Define the environment by</label>
+        <select id="node-config-input-definitionMode">
+            <option value="simple">Simple list of dependencies</option>
+            <option value="toml">Writing the manifest (TOML)</option>
+        </select>
+        <div class="form-tip">Either list the packages you need, or take full control and write the workspace manifest yourself.</div>
+    </div>
+    <div class="form-row" id="python-workspace-dependencies-row">
         <label for="node-config-input-dependencies"><i class="fa fa-list"></i> Dependencies</label>
         <textarea id="node-config-input-dependencies" rows="5" style="resize: vertical; width: 100%; box-sizing: border-box;" placeholder="python-freethreading=3.15&#10;numpy&#10;pandas=2.0"></textarea>
         <div class="form-tip">Package specifications with optional versions, one per line (e.g., python-freethreading=3.15, numpy, pandas=2.0)</div>
+    </div>
+    <div class="form-row" id="python-workspace-manifest-row" style="position: relative; margin-bottom: 0px;">
+        <label for="node-config-input-manifest"><i class="fa fa-file-code-o"></i> Workspace manifest (TOML)</label>
+        <input type="hidden" id="node-config-input-manifest">
+        <div style="position: absolute; right: 0; display: inline-block; text-align: right;">
+            <button type="button" id="python-workspace-manifest-expand" class="red-ui-button red-ui-button-small"><i class="fa fa-expand"></i></button>
+        </div>
+        <div class="form-tip" id="python-workspace-manifest-tip" style="margin-right: 40px;">The complete pixi.toml of this workspace.</div>
+    </div>
+    <div class="form-row node-text-editor-row" id="python-workspace-manifest-editor-row">
+        <div style="height: 250px; min-height: 150px;" class="node-text-editor" id="node-config-input-manifest-editor"></div>
+    </div>
+    <div class="form-row" id="python-workspace-mode-warning-row">
+        <div class="form-tip" id="python-workspace-mode-warning" style="color: var(--red-ui-text-color-error);"></div>
     </div>
     <div class="form-row">
         <label for="node-config-input-environment"><i class="fa fa-cog"></i> Environment</label>
@@ -61,10 +321,14 @@
 
 <script type="text/html" data-help-name="python-workspace">
     <p>Configuration node for a Python workspace.</p>
-    <p>Specify the package dependencies (with optional versions) needed for your Python code. Each workspace is a reproducible Python environment that runs the same on any machine.</p>
-    <p>The environment is stored on the Node-RED host in a folder named after the workspace <b>Name</b>. If Node-RED restarts on a recreated host (for example a container without a persistent flow file), each stored environment is restored as a configuration node automatically. Deleting this configuration node deletes the stored environment for good.</p>
+    <p>Each workspace is a reproducible Python environment that runs the same on any machine. The environment is stored on the Node-RED host in a folder named after the workspace <b>Name</b>. If Node-RED restarts on a recreated host (for example a container without a persistent flow file), each stored environment is restored as a configuration node automatically. Deleting this configuration node deletes the stored environment for good.</p>
+    <p>The node will internally set up the Python environment and start a worker process to execute Python functions.</p>
+    <h3>Defining the environment</h3>
+    <p><b>Simple list of dependencies</b> (default): one package per line, optionally with version specifiers, e.g. <code>python-freethreading=3.15</code>, <code>numpy</code>, <code>pandas&gt;=2.0</code>. The node records them in the workspace for you.</p>
+    <p><b>Writing the manifest</b>: the editor holds the complete <code>pixi.toml</code> of the workspace, for environments the simple list cannot express (extra channels, several platforms, <code>[feature.*]</code> sections, tasks, platform-specific dependencies). The manifest is what gets installed; the dependency list is no longer used.</p>
+    <p>A manifest needs a <code>[workspace]</code> table with the channels and platforms to resolve against, and a <code>[dependencies]</code> table. It must provide an interpreter, either <code>python</code> or <code>python-freethreading</code>, because the worker runs in this environment. Switching to the manifest editor on a workspace that already exists loads the <code>pixi.toml</code> that workspace has, so you start from the file that is actually in use rather than a blank editor.</p>
+    <p><b>Note:</b> the two editors are not convertible. Saving a manifest takes over the definition of the environment, and the simple editor cannot represent what you wrote there, so going back to the dependency list discards the manifest text stored in this node. The <code>pixi.toml</code> already on disk is left as it is in that case.</p>
     <p><b>Environment</b> should be left to its default value in most cases.</p>
-    <p>The node will internally set up a Python environment with these dependencies and start a worker process to execute Python functions.</p>
     <p><b>Worker mode</b> selects how incoming calls are executed in the worker process:</p>
     <ul>
         <li><b>auto</b> (default): <code>threads</code> on a no-GIL (free-threaded) Python build, <code>processes</code> on a regular GIL build, so CPU-bound functions run in parallel in both cases.</li>
@@ -75,5 +339,4 @@
     <p>For best parallel performance, use a no-GIL Python by depending on <code>python-freethreading</code> (e.g. <code>python-freethreading=3.15</code>) instead of <code>python</code>: with <b>auto</b>, such a workspace runs on threads, which parallelize CPU-bound work without the per-call copying of processes.</p>
     <p><b>Note:</b> in <code>processes</code> mode the message payload and the function result must be picklable to cross into a pool process. Payloads are currently plain JSON, so they always are, but this may change in the future.</p>
     <p><b>Note:</b> This is a configuration node. It will not appear as a node in your flows but can be referenced by python-function and python-run nodes.</p>
-    <p><b>Dependency format:</b> One package per line, optionally with version specifiers. Examples: <code>python-freethreading=3.15</code>, <code>numpy</code>, <code>pandas&gt;=2.0</code></p>
 </script>
