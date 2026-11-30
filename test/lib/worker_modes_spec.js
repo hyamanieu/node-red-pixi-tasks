@@ -1,8 +1,9 @@
 // Test suite for the Python worker's execution modes (threads/processes/sequential)
 //
-// Spawns the real worker with the system python3 (skipped when python3 is not
-// available) and forces NRPYRUN_WORKER_MODE, then checks the ready message and
-// where a "call" actually executes.
+// Spawns the real worker with the test interpreter from
+// test/helpers/python-interpreter.js (the pixi environment pinned by ./pixi.toml,
+// skipped when it is unavailable) and forces NRPYRUN_WORKER_MODE, then checks the
+// ready message and where a "call" actually executes.
 
 const chai = require('chai');
 const expect = chai.expect;
@@ -11,15 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const { spawn, execFileSync } = require('child_process');
 
-let pythonAvailable = false;
-try {
-    execFileSync('python3', ['--version'], { stdio: 'ignore' });
-    pythonAvailable = true;
-} catch (err) {
-    pythonAvailable = false;
-}
-
-const PYTHON_DIR = path.join(__dirname, '..', '..', 'python');
+const python = require('../helpers/python-interpreter');
 
 // Function body that reports where it runs
 const INTROSPECTION_SOURCE = [
@@ -32,24 +25,31 @@ const INTROSPECTION_SOURCE = [
 ].join('\n');
 
 describe('python worker execution modes', function() {
-    if (!pythonAvailable) {
-        it('skipped: python3 is not available on this host', function() {
-            this.skip();
-        });
-        return;
-    }
-
     this.timeout(60000);
 
     let workDir;
     let child;
 
     before(function() {
+        // Resolve (and on the first run install) the pixi environment before any
+        // worker is spawned, so pixi's own progress output cannot interleave
+        // with the protocol on stdout; skip the suite when it is unavailable
+        const prep = python.prepare();
+        if (!prep.available) {
+            if (prep.fatal) {
+                throw new Error(prep.reason);
+            }
+            console.log(`    skipping worker mode tests - ${prep.reason}`);
+            this.skip();
+        }
+        console.log(`    worker mode tests on ${prep.version} via ${prep.label}`);
         workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nrpyrun-modes-'));
     });
 
     after(function() {
-        fs.rmSync(workDir, { recursive: true, force: true });
+        if (workDir) {
+            fs.rmSync(workDir, { recursive: true, force: true });
+        }
     });
 
     afterEach(function() {
@@ -68,9 +68,7 @@ describe('python worker execution modes', function() {
      * talk JSON-lines with it.
      */
     function startWorker(mode) {
-        const env = Object.assign({}, process.env, {
-            PYTHONPATH: PYTHON_DIR
-        });
+        const env = python.pythonEnv(process.env);
         if (mode) {
             env.NRPYRUN_WORKER_MODE = mode;
         } else {
@@ -78,8 +76,10 @@ describe('python worker execution modes', function() {
         }
         // detached: the worker gets its own process group so afterEach can
         // kill the pool processes too (a plain SIGKILL on the worker would
-        // orphan them and keep the stdout pipe open, hanging mocha)
-        child = spawn('python3', ['-m', 'nrpyrun_worker'], { cwd: workDir, env, detached: true });
+        // orphan them and keep the stdout pipe open, hanging mocha). The pixi
+        // wrapper runs in that group as well, so it is reaped with the worker.
+        const command = python.pythonInvocation(['-m', 'nrpyrun_worker']);
+        child = spawn(command.file, command.args, { cwd: workDir, env, detached: true });
 
         const lines = [];
         const waiters = [];
@@ -172,10 +172,11 @@ describe('python worker execution modes', function() {
         // calls away from submit_call, but submit_call must not crash if it
         // is reached anyway
         const fixture = path.join(__dirname, '..', 'fixtures', 'worker_submit_call_failsafe.py');
-        const out = execFileSync('python3', [fixture], {
-            env: Object.assign({}, process.env, { PYTHONPATH: PYTHON_DIR }),
+        const command = python.pythonInvocation([fixture]);
+        const out = execFileSync(command.file, command.args, {
+            env: python.pythonEnv(process.env),
             encoding: 'utf8',
-            timeout: 30000
+            timeout: 120000
         });
         const messages = out.trim().split('\n').map(l => JSON.parse(l));
         const def = messages.find(m => m.id === 'd1');
