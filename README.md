@@ -10,7 +10,7 @@ without changing the flow.**
 
 - [x] **Phase 0:** containerised development environment
 - [x] **Phase 1:** local execution (MVP) — call Python functions and commands from your flows
-- [ ] **Phase 2:** ergonomics
+- [ ] **Phase 2:** ergonomics — in progress: parallel call processing (worker modes) is done
 - [ ] **Phase 3:** container execution
 - [ ] **Phase 4:** orchestrator-backed execution (optional)
 - [ ] **Phase 5:** cloud execution
@@ -144,6 +144,42 @@ The package is installed in development mode. Changes to files in `nodes/`, `lib
 via the menu or `docker compose restart node-red`).
 
 To stop: `docker compose down`.
+
+### Running the unit tests
+
+The tests run inside the development container, which is how CI runs them:
+
+```bash
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npm test'
+```
+
+`npm test` runs two layers in sequence:
+
+| Layer | Runner | Location |
+| --- | --- | --- |
+| Node.js: nodes, workspace/environment manager, worker supervision, protocol, example flows loaded in a real Node-RED runtime | mocha (+ `node-red-node-test-helper`) | `test/lib/`, `test/nodes/` |
+| Python worker: execution-mode resolution, pool sizing, request dispatch, pool-process function cache | stdlib `unittest` — no `pytest`, no extra dependency | `python/tests/` |
+
+Each layer can be run on its own:
+
+```bash
+# Node.js layer (or a single spec, e.g. test/lib/worker_modes_spec.js)
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npx mocha test/*/*_spec.js'
+
+# Python layer, exactly as scripts/run-python-tests.js invokes it
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python python3 -m unittest discover -s python/tests -v'
+```
+
+Notes:
+
+- Both layers in one command are joined with `&&`, so a failing Node.js spec stops the run before
+  the Python tests start — run the Python layer separately to see its result.
+- The Python layer is skipped with a message when `python3` is not on `PATH`, and the specs that
+  need pixi self-skip when it is unavailable, so the suite still runs on a bare host.
+- The Node.js specs stub `ProjectManager.createProject` and `WorkerManager.start`: a real start would
+  spawn pixi and keep its restart-backoff timers alive after the results print. Process-boundary
+  behaviour (the real worker over stdio, spawn pools) is covered by the specs that spawn
+  `python3` directly.
 
 ## Examples
 

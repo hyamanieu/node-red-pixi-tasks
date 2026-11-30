@@ -88,17 +88,37 @@ testing**, everything (including Node-RED) runs in containers as established in 
 
 Implementation instructions: [docs/agent/MVP.md](./docs/agent/MVP.md).
 
-## Phase 2 — Ergonomics
+## Phase 2 — Ergonomics 🚧
 
 Driven by whatever Phase 1 users complain about first. Candidates, in rough priority order:
 
-- Multiple worker processes per environment for CPU-bound parallelism (resolves the MVP's
-  concurrency limitation where one worker processes requests strictly sequentially).
-- **Direct TOML editing**: Text field in node UI for writing complete pixi.toml content, for users
+- [x] **Parallel call processing** — done, unreleased. Phase 1 ran one call at a time per
+  environment. A `python-workspace` now chooses how its worker executes `call` requests, with a
+  **Worker mode** field in the node UI (`NRPYRUN_WORKER_MODE` in the worker; pool sizes from
+  `NRPYRUN_WORKER_MAX_THREADS` / `NRPYRUN_WORKER_MAX_PROCESSES`):
+    - `auto` (default): `threads` on a no-GIL (free-threaded) build, `processes` on a regular GIL
+      build, so CPU-bound functions run in parallel either way.
+    - `threads`: a thread pool inside the worker. Real parallelism only without the GIL, but
+      I/O-bound calls overlap regardless.
+    - `processes`: a `spawn` process pool, so CPU-bound calls run in parallel with the GIL. Payload
+      and result cross the boundary by pickle, one interpreter per process, no shared state.
+    - `sequential`: the Phase 1 behaviour — one request at a time on the reader thread. Lowest
+      latency and highest throughput for cheap calls, and the only mode where all calls share one
+      interpreter's state.
+
+  Responses are correlated by request id, so parallel calls may complete out of order; `define` and
+  `ping` stay on the reader thread, so a definition always precedes the calls behind it. A pool
+  process rebuilds a redefined function from its source, keyed by a definition version. Covered by
+  `test/lib/worker_modes_spec.js` (spawns the real worker), `python/tests/` (stdlib unittest) and
+  `examples/parallel_task_test.json`.
+- [ ] **Direct TOML editing**: Text field in node UI for writing complete pixi.toml content, for users
   who prefer direct control over their environment definition.
-- Optional input/output schemas, validated at the boundary and surfaced in the editor.
-- Streaming and generator support: one input message producing many output messages.
-- Efficient handling of non-JSON payloads (arrays, dataframes, bytes) without a JSON round-trip.
+- [ ] Optional input/output schemas, validated at the boundary and surfaced in the editor.
+- [ ] Streaming and generator support: one input message producing many output messages.
+- [ ] Efficient handling of non-JSON payloads (arrays, dataframes, bytes) without a JSON round-trip.
+
+Nothing in Phase 2 is released: the parallel execution above still has to survive contact with real
+flows, and the remaining candidates are untouched.
 
 ## Phase 3 — Container execution
 
