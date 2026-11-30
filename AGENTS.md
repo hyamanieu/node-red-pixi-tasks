@@ -90,6 +90,9 @@ redirected test output, one-off checks, downloaded data, notes.
 - Use `.scratch/` at the repo root. It is gitignored; create it with `mkdir -p .scratch`.
 - Inside the dev container it is the same folder, `/data/node-red-node-red-python-tasks/.scratch/`,
   because the repository is mounted. Paths in commands can use either form.
+- Before `npm install`-ing anything there, put a `{"private": true}` `package.json` in `.scratch/`:
+  without one npm walks up to the package's own manifest and adds your probe dependency to the
+  package's `dependencies`, which is exactly what this project does not want.
 - Delete it when the task is done: `rm -rf .scratch`. Leave nothing behind, and never commit anything
   from it, reference it from `package.json`, or rely on it being there.
 
