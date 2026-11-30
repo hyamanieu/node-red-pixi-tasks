@@ -1,16 +1,23 @@
 # node-red-python-tasks
 
+[![CI](https://github.com/hyamanieu/node-red-python-tasks/actions/workflows/ci.yml/badge.svg)](https://github.com/hyamanieu/node-red-python-tasks/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@hyamanieu/node-red-python-tasks.svg)](https://www.npmjs.com/package/@hyamanieu/node-red-python-tasks)
+[![Node-RED](https://img.shields.io/badge/Node--RED-4%20to%205-red.svg)](#compatibility)
+[![Node.js](https://img.shields.io/badge/Node.js-20%20to%2024-green.svg)](#compatibility)
+[![Python](https://img.shields.io/badge/Python-3.12%20to%203.15-blue.svg)](#compatibility)
+[![Licence: MIT](https://img.shields.io/badge/Licence-MIT-yellow.svg)](./LICENSE)
+
 **Call Python from your Node-RED flows, on this machine, in a container or on a cloud GPU,
 without changing the flow.**
 
-> **Status: pre-alpha.** Nothing is published to npm yet. This repository is public early so the
-> design can be discussed in the open. See [ROADMAP.md](./ROADMAP.md) for the plan.
+> **Status: released, version 1.0.0.** Phases 0 to 2 are complete and the package is published to
+> npm. Phase 3 (container execution) is next; see [ROADMAP.md](./ROADMAP.md) for the plan.
 
 Roadmap status:
 
 - [x] **Phase 0:** containerised development environment
 - [x] **Phase 1:** local execution (MVP): call Python functions and commands from your flows
-- [ ] **Phase 2:** ergonomics (parallel call processing and direct TOML editing, unreleased)
+- [x] **Phase 2:** ergonomics: parallel call processing and direct TOML editing (in 1.0.0)
 - [ ] **Phase 3:** container execution
 - [ ] **Phase 4:** orchestrator-backed execution (optional)
 - [ ] **Phase 5:** cloud execution
@@ -71,6 +78,12 @@ line and parsing stdout by hand.
   resolved on the environment's PATH. The command is executed via `pixi run` inside the `python-workspace`.
   This covers CLI tools with no Python API and packages too large to write inline.
 
+Calls run in parallel when the environment can support it: the `python-workspace` node chooses a
+**worker mode** (`auto`, `threads`, `processes` or `sequential`), and `auto` uses process
+parallelism on a regular Python build and thread parallelism on a no-GIL one. Responses are matched
+to their request, so parallel calls may reach the node out of order. The node's help tab explains
+the trade-offs.
+
 Reusable logic is installed as a dependency (PyPI, conda-forge, git URL, or a private index), then
 referenced either by importing it in a `python-function` body, or by calling its CLI entry point with
 `python-run`. Hand-placing files directly on the Node-RED host is not supported and is out of scope.
@@ -115,24 +128,40 @@ Several existing packages run Python from Node-RED, among them `node-red-pythons
 `node-red-python-venv` and `node-red-python-function`. The better ones already keep a worker
 process alive. They rely on `venv`/`pip`, so environments are only as reproducible as the host they
 land on, and none offer a path to running the same function on other hardware. If those packages
-already meet your needs, use them: they are mature and this one is not, yet.
+already meet your needs, use them: they are older and have seen far more use than this one.
 
 ## Installation
-
-Not yet publishable. Once released:
 
 ```bash
 cd ~/.node-red
 npm install @hyamanieu/node-red-python-tasks
 ```
 
-[pixi](https://pixi.sh/latest/#installation) will be installed automatically on the host (or inside
-the container running Node-RED). It is a single static binary with no dependencies of its own.
-If you copy the files by hand instead, install pixi yourself.
+Restart Node-RED: the three nodes appear in the palette under the `python` category.
+
+[pixi](https://pixi.sh/latest/#installation) is installed automatically during `npm install`, into
+`~/.pixi`. It is a single static binary with no dependencies of its own. Set `PIXI_HOME` to put it
+somewhere else, or to point at an installation you already have. The bootstrap step needs network
+access and `curl`; if you install with `--ignore-scripts`, or you would rather manage pixi yourself,
+that works too — the nodes look for `PIXI_HOME` first, then `~/.pixi`, then `pixi` on `PATH`.
 
 *Note:* the Node-RED base Docker image runs on Alpine, which uses musl rather than glibc. On that
 image, installing Python 3.14 or later, or using libraries with C-compiled code such as `numpy`,
 fails.
+
+## Compatibility
+
+| | Supported |
+| --- | --- |
+| Node-RED | 4.1 to 5, plus `latest` |
+| Node.js | 20 (with Node-RED 4.1) to 24 (with Node-RED 5) |
+| Python | 3.12 to 3.15, on Linux x86-64, with the matrix running 3.12, 3.14 and 3.15 |
+
+Every version in that table is exercised by the suite on each pull request and each push to `main`,
+and the badge at the top of this page reports the result. The top of the matrix is a moving target —
+Node-RED `latest` with Python 3.15 — so it runs on an advisory job that reports its result without
+failing the build. Linux is the primary target: other platforms are best-effort, and a host without
+pixi skips the Python layer of the suite.
 
 ## Developer setup
 
@@ -201,14 +230,16 @@ Notes:
 
 ## Examples
 
-End-to-end examples, including a full industrial stack with ingestion, storage and dashboards, live
-in a separate repository so this one stays focused on the nodes: `node-red-python-tasks-examples`,
-published once the first release works.
+[`examples/`](./examples) holds the flows the tests load: a minimal call, a throughput benchmark and
+a parallel task. End-to-end examples, including a full industrial stack with ingestion, storage and
+dashboards, live in a separate repository so this one stays focused on the nodes:
+`node-red-python-tasks-examples`.
 
 ## Contributing
 
-Issues and design discussion are welcome now. Code contributions will be easier to accept once the
-interfaces have stopped moving. See [CONTRIBUTING.md](./CONTRIBUTING.md).
+Issues and pull requests are welcome. With 1.0.0 released the node interfaces are stable, so
+behaviour changes are expected to come with a test and a note in the pull request. See
+[CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## Licence
 

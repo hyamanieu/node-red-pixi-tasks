@@ -7,6 +7,13 @@ them.
 Read this before proposing or implementing changes. A change that is technically sound but belongs
 to a later phase should be filed as an issue, not implemented early.
 
+## Current release
+
+**1.0.0** is the first published version, and it closes Phases 0, 1 and 2: the containerised
+development environment, local execution, and the Phase 2 ergonomics. It is published to npm as
+`@hyamanieu/node-red-python-tasks`. Phase 3 starts from that tag; nothing from a later phase is in
+1.0.0.
+
 ## Guiding constraint
 
 This is a small project maintained by one person. Scope is the main risk to it, not difficulty.
@@ -88,11 +95,11 @@ Definition of done:
 
 Implementation instructions: [docs/agent/MVP.md](./docs/agent/MVP.md).
 
-## Phase 2: Ergonomics 🚧
+## Phase 2: Ergonomics ✅
 
 Driven by whatever Phase 1 users complain about first. Two items, in rough priority order:
 
-- [x] Parallel call processing: done, unreleased. Phase 1 ran one call at a time per
+- [x] Parallel call processing. Phase 1 ran one call at a time per
   environment. A `python-workspace` now chooses how its worker executes `call` requests, with a
   **Worker mode** field in the node UI (`NRPYRUN_WORKER_MODE` in the worker; pool sizes come from
   `NRPYRUN_WORKER_MAX_THREADS` / `NRPYRUN_WORKER_MAX_PROCESSES`):
@@ -126,10 +133,12 @@ Driven by whatever Phase 1 users complain about first. Two items, in rough prior
   endpoint the editor reads), with the dependency-list tests left as they were;
   `test/nodes/python-workspace_editor_spec.js` pins the highlighting on both editors.
 
-Nothing in Phase 2 is released: the parallel execution above still has to survive contact with real
-flows.
+Both items are in **1.0.0**. Because that tag is the first release, the Phase 2 behaviour reaches
+users together with the Phase 1 one rather than as a separate version; the parallel execution has
+not yet been through months of unattended flows, so treat a new workspace's worker mode as something
+to watch in production.
 
-## Phase 3: Container execution
+## Phase 3: Container execution (next)
 
 Goal: create separate containers to execute Python code, with one image per Python environment. In
 development and testing, that means several containers running at once: the container holding
