@@ -28,6 +28,9 @@ const runNode = require('../../nodes/python-run');
 const injectNode = require('@node-red/nodes/core/common/20-inject.js');
 const coreFunctionNode = require('@node-red/nodes/core/function/10-function.js');
 const debugNode = require('@node-red/nodes/core/common/21-debug.js');
+// The example ships a comment node; every type in the flow must be registered,
+// otherwise Node-RED drops the entire flow and no node is created
+const commentNode = require('@node-red/nodes/core/common/90-comment.js');
 
 // The example flow as shipped; `global-config` is editor metadata, not a
 // runtime node type, so it is stripped for the test runtime.
@@ -111,10 +114,14 @@ describe('examples/throughput.json in a real Node-RED runtime (node-red-node-tes
     });
 
     it('processes the example\'s 1000 messages through python-function at >= 200 msg/s on one worker', async function() {
-        await helper.load([workspaceNode, functionNode, runNode, injectNode, coreFunctionNode, debugNode], exampleFlow);
+        await helper.load([workspaceNode, functionNode, runNode, injectNode, coreFunctionNode, debugNode, commentNode], exampleFlow);
 
         const ws = helper.getNode('862d3654b058f00f');
         const py = helper.getNode('8bafa94af61dd648');
+        // A node type missing from the load list above makes Node-RED drop the
+        // whole flow, so report that cause instead of timing out below
+        expect(ws, 'python-workspace node was not created (unregistered node type in the flow?)').to.not.be.null;
+        expect(py, 'python-function node was not created (unregistered node type in the flow?)').to.not.be.null;
         await waitFor(() => ws && ws.workerStatus === 'ready');
         await waitFor(() => py && py.isFunctionDefined === true);
 
