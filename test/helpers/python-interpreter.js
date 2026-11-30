@@ -3,7 +3,7 @@
  *
  * The worker's behaviour depends on the interpreter (execution mode, pool type,
  * free-threading), so the suite must not run on whatever `python3` happens to be
- * on PATH. Tests run inside a pixi environment pinned by ./pixi.toml instead:
+ * on PATH. Tests run inside a pixi environment pinned by test/pixi.toml instead:
  * `pixi run -e py314 python` (Python 3.14) by default.
  *
  * Overrides:
@@ -20,7 +20,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
-const MANIFEST = path.join(ROOT, 'pixi.toml');
+const MANIFEST = path.join(ROOT, 'test', 'pixi.toml');
 const PYTHON_DIR = path.join(ROOT, 'python');
 const DEFAULT_ENV = 'py314';
 
@@ -92,7 +92,7 @@ function prepare() {
         prepared = {
             available: false,
             fatal: requested,
-            reason: `no pixi.toml at ${MANIFEST} and NRPYRUN_TEST_PYTHON is not set`,
+            reason: `no test/pixi.toml at ${MANIFEST} and NRPYRUN_TEST_PYTHON is not set`,
             label: command.label
         };
         return prepared;

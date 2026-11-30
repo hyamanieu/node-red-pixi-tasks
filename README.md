@@ -161,9 +161,10 @@ docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks &&
 | Python worker: execution-mode resolution, pool sizing, request dispatch, pool-process function cache | stdlib `unittest` — no `pytest`, no extra dependency | `python/tests/` |
 
 Both layers run Python on the same interpreter: the pixi environment pinned by
-[`pixi.toml`](./pixi.toml), **Python 3.14** by default, not whatever `python3` happens to be on
-`PATH`. `pixi.toml` also defines `py312` and `py315` environments, used to check that the worker
-behaves the same across versions:
+[`test/pixi.toml`](./test/pixi.toml), **Python 3.14** by default, not whatever `python3` happens to
+be on `PATH`. That manifest is test-only — the package never reads it, and the environments it
+manages live under `~/.node-red-python/workspaces`. It also defines `py312` and `py315`, used to
+check that the worker behaves the same across versions:
 
 ```bash
 # same suite on another Python version
@@ -177,7 +178,7 @@ Each layer can be run on its own:
 docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npx mocha test/*/*_spec.js'
 
 # Python layer, exactly as scripts/run-python-tests.js invokes it
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python pixi run -e py314 python -m unittest discover -s python/tests -v'
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python pixi run --manifest-path test/pixi.toml -e py314 python -m unittest discover -s python/tests -v'
 ```
 
 Notes:
@@ -186,8 +187,8 @@ Notes:
   the Python tests start — run the Python layer separately to see its result.
 - `NRPYRUN_TEST_PYTHON=<interpreter>` skips pixi and runs the tests on that interpreter instead
   (useful off Linux, or for a free-threaded build); `NRPYRUN_TEST_PYTHON_ENV` selects an
-  environment from `pixi.toml`. With neither set, a host without pixi skips the Python tests with a
-  message; an explicitly requested environment that cannot start is an error instead.
+  environment from `test/pixi.toml`. With neither set, a host without pixi skips the Python tests
+  with a message; an explicitly requested environment that cannot start is an error instead.
 - The Node.js specs stub `ProjectManager.createProject` and `WorkerManager.start`: a real start would
   spawn pixi and keep its restart-backoff timers alive after the results print. Process-boundary
   behaviour (the real worker over stdio, spawn pools) is covered by the specs that spawn the test

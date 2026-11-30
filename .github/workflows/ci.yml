@@ -5,7 +5,7 @@ name: CI
 # Node-RED version and Python version.
 #
 # The Python side of the suite runs inside the pixi environment pinned by
-# pixi.toml (see test/helpers/python-interpreter.js), so the matrix selects a
+# test/pixi.toml (see test/helpers/python-interpreter.js), so the matrix selects a
 # Python version with NRPYRUN_TEST_PYTHON_ENV and nothing else. Node-RED comes
 # from a container image, and node-red@<version> is installed over the
 # devDependency so the tests load the Node-RED version of that image.

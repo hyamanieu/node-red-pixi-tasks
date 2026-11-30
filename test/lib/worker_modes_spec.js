@@ -1,7 +1,7 @@
 // Test suite for the Python worker's execution modes (threads/processes/sequential)
 //
 // Spawns the real worker with the test interpreter from
-// test/helpers/python-interpreter.js (the pixi environment pinned by ./pixi.toml,
+// test/helpers/python-interpreter.js (the pixi environment pinned by test/pixi.toml,
 // skipped when it is unavailable) and forces NRPYRUN_WORKER_MODE, then checks the
 // ready message and where a "call" actually executes.
 

@@ -4,7 +4,7 @@
  * runner — no extra dependencies (pytest is deliberately not required).
  *
  * The interpreter comes from test/helpers/python-interpreter.js: the pixi
- * environment pinned by ./pixi.toml (Python 3.14 by default), so the suite runs
+ * environment pinned by test/pixi.toml (Python 3.14 by default), so the suite runs
  * on the same Python everywhere instead of on whatever `python3` is on PATH.
  * NRPYRUN_TEST_PYTHON_ENV=py312 selects another environment, and
  * NRPYRUN_TEST_PYTHON=<interpreter> bypasses pixi.
