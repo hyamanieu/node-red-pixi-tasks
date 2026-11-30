@@ -3,3 +3,5 @@ __pycache__/
 node_modules/
 package-lock.json
 .pixi/
+# Agent scratch space: throwaway probe scripts, test output, notes (see AGENTS.md)
+.scratch/
