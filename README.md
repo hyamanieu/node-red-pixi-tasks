@@ -10,10 +10,11 @@ Roadmap status:
 
 - [x] **Phase 0:** containerised development environment
 - [x] **Phase 1:** local execution (MVP): call Python functions and commands from your flows
-- [ ] **Phase 2:** ergonomics (in progress; parallel call processing in worker modes is done)
+- [ ] **Phase 2:** ergonomics (parallel call processing done, direct TOML editing still to come)
 - [ ] **Phase 3:** container execution
 - [ ] **Phase 4:** orchestrator-backed execution (optional)
 - [ ] **Phase 5:** cloud execution
+- [ ] **Phase 6:** payload and schema ergonomics (optional, unscheduled)
 
 ## The idea
 
