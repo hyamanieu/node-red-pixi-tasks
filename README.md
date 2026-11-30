@@ -160,6 +160,16 @@ docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks &&
 | Node.js: nodes, workspace/environment manager, worker supervision, protocol, example flows loaded in a real Node-RED runtime | mocha (+ `node-red-node-test-helper`) | `test/lib/`, `test/nodes/` |
 | Python worker: execution-mode resolution, pool sizing, request dispatch, pool-process function cache | stdlib `unittest` — no `pytest`, no extra dependency | `python/tests/` |
 
+Both layers run Python on the same interpreter: the pixi environment pinned by
+[`pixi.toml`](./pixi.toml), **Python 3.14** by default, not whatever `python3` happens to be on
+`PATH`. `pixi.toml` also defines `py312` and `py315` environments, used to check that the worker
+behaves the same across versions:
+
+```bash
+# same suite on another Python version
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && NRPYRUN_TEST_PYTHON_ENV=py312 npm test'
+```
+
 Each layer can be run on its own:
 
 ```bash
@@ -167,19 +177,23 @@ Each layer can be run on its own:
 docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npx mocha test/*/*_spec.js'
 
 # Python layer, exactly as scripts/run-python-tests.js invokes it
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python python3 -m unittest discover -s python/tests -v'
+docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python pixi run -e py314 python -m unittest discover -s python/tests -v'
 ```
 
 Notes:
 
 - Both layers in one command are joined with `&&`, so a failing Node.js spec stops the run before
   the Python tests start — run the Python layer separately to see its result.
-- The Python layer is skipped with a message when `python3` is not on `PATH`, and the specs that
-  need pixi self-skip when it is unavailable, so the suite still runs on a bare host.
+- `NRPYRUN_TEST_PYTHON=<interpreter>` skips pixi and runs the tests on that interpreter instead
+  (useful off Linux, or for a free-threaded build); `NRPYRUN_TEST_PYTHON_ENV` selects an
+  environment from `pixi.toml`. With neither set, a host without pixi skips the Python tests with a
+  message; an explicitly requested environment that cannot start is an error instead.
 - The Node.js specs stub `ProjectManager.createProject` and `WorkerManager.start`: a real start would
   spawn pixi and keep its restart-backoff timers alive after the results print. Process-boundary
-  behaviour (the real worker over stdio, spawn pools) is covered by the specs that spawn
-  `python3` directly.
+  behaviour (the real worker over stdio, spawn pools) is covered by the specs that spawn the test
+  interpreter directly.
+- CI runs the same suite for Node-RED 4.1, 5 and `latest`, on Python 3.12 and 3.14; the `latest` +
+  Python 3.15 combination is advisory and reports its result without failing the build.
 
 ## Examples
 
