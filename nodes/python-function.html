@@ -18,11 +18,69 @@
             return this.name || "Python Function";
         },
         oneditprepare: function() {
+            const that = this;
+
             // Configure timeout as number
             $('#node-input-timeout').typedInput({
                 type: 'num',
                 types: ['num']
             });
+
+            // Function body: a code editor (Ace, or Monaco when the user has
+            // enabled it) spanning the dialog, with the same expand button as
+            // the core template node. Python mode, so the body is highlighted.
+            const stateId = RED.editor.generateViewStateId('node', this, '');
+            this.editor = RED.editor.createEditor({
+                id: 'node-input-functionBody-editor',
+                mode: 'ace/mode/python',
+                stateId: stateId,
+                value: $('#node-input-functionBody').val()
+            });
+
+            RED.popover.tooltip($('#node-functionBody-expand-editor'), RED._('node-red:common.label.expand'));
+            $('#node-functionBody-expand-editor').on('click', function(e) {
+                e.preventDefault();
+                const value = that.editor.getValue();
+                that.editor.saveView();
+                RED.editor.editText({
+                    // The full-screen editor prefixes this with 'ace/mode/',
+                    // so it takes the bare language name, not 'ace/mode/python'
+                    mode: 'python',
+                    value: value,
+                    stateId: stateId,
+                    width: 'Infinity',
+                    focus: true,
+                    complete: function(v) {
+                        that.editor.setValue(v, -1);
+                        setTimeout(function() {
+                            that.editor.restoreView();
+                            that.editor.focus();
+                        }, 250);
+                    }
+                });
+            });
+        },
+        oneditsave: function() {
+            $('#node-input-functionBody').val(this.editor.getValue());
+            this.editor.destroy();
+            delete this.editor;
+        },
+        oneditcancel: function() {
+            this.editor.destroy();
+            delete this.editor;
+        },
+        oneditresize: function() {
+            // Give the editor the height left over by the other rows, like the
+            // core template node, so it grows with the dialog
+            const rows = $('#dialog-form>div:not(.node-text-editor-row)');
+            let height = $('#dialog-form').height();
+            for (let i = 0; i < rows.length; i++) {
+                height -= $(rows[i]).outerHeight(true);
+            }
+            const editorRow = $('#dialog-form>div.node-text-editor-row');
+            height -= (parseInt(editorRow.css('marginTop')) + parseInt(editorRow.css('marginBottom')));
+            $('#dialog-form .node-text-editor').css('height', height + 'px');
+            this.editor.resize();
         }
     });
 }());
@@ -38,10 +96,16 @@
         <input type="text" id="node-input-workspace">
         <div class="form-tip">Select a configured Python workspace</div>
     </div>
-    <div class="form-row">
+    <div class="form-row" style="position: relative; margin-bottom: 0px;">
         <label for="node-input-functionBody"><i class="fa fa-code"></i> Function Body</label>
-        <textarea id="node-input-functionBody" placeholder="return payload * 2" rows="10"></textarea>
-        <div class="form-tip">Python code that processes the msg.payload. Use 'payload' as the input variable. Do not include 'def' or 'return' statements.</div>
+        <input type="hidden" id="node-input-functionBody" autofocus="autofocus">
+        <div style="position: absolute; right: 0; display: inline-block; text-align: right;">
+            <button type="button" id="node-functionBody-expand-editor" class="red-ui-button red-ui-button-small"><i class="fa fa-expand"></i></button>
+        </div>
+        <div class="form-tip" style="margin-right: 40px;">Python code that processes the msg.payload. Use 'payload' as the input variable. Provide the function body only: no 'def', and return the result with 'return'.</div>
+    </div>
+    <div class="form-row node-text-editor-row">
+        <div style="height: 250px; min-height: 150px;" class="node-text-editor" id="node-input-functionBody-editor"></div>
     </div>
     <div class="form-row">
         <label for="node-input-imports"><i class="fa fa-book"></i> Pre-imported Modules</label>
@@ -68,7 +132,7 @@
         <dd>The function's return value. All other <code>msg</code> properties are preserved.</dd>
     </dl>
     <h3>Details</h3>
-    <p><b>Function Body:</b> Python code that uses <code>payload</code> as the input and returns the result, e.g. <code>return payload * 2</code>.</p>
+    <p><b>Function Body:</b> Python code that uses <code>payload</code> as the input and returns the result, e.g. <code>return payload * 2</code>. The expand button opens the body in a full-screen editor.</p>
     <p><b>Pre-imported Modules:</b> Comma-separated modules imported before each call (e.g. <code>numpy,pandas</code>), available in the body without import statements.</p>
     <p><b>Error Handling:</b> Python exceptions are reported via <code>node.error</code> with type, message and traceback, so <b>catch</b> nodes handle them.</p>
 </script>
