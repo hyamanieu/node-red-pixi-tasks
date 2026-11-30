@@ -117,10 +117,14 @@ Driven by whatever Phase 1 users complain about first. Two items, in rough prior
   would rewrite it); a workspace that already exists hands its own `pixi.toml` to the editor, so
   switching modes shows the file that is really in use. The two editors are not convertible, and the
   dialog says so where the field is read: saving a manifest takes over the environment definition,
-  and going back to the dependency list discards that text. Covered by
+  and going back to the dependency list discards that text. Neither code editor Node-RED can use
+  knows TOML out of the box — its Ace build ships a fixed list of modes (Python, YAML, properties,
+  …) with no TOML among them, and its Monaco bundle has no TOML language — so the node defines both
+  grammars itself, which is what makes the manifest highlighted rather than plain text. Covered by
   `test/lib/project-manager_spec.js` (creation from a manifest, with the real pixi CLI for one case)
   and `test/nodes/python-workspace_spec.js` (mode, validation, startup reconciliation, the manifest
-  endpoint the editor reads), with the dependency-list tests left as they were.
+  endpoint the editor reads), with the dependency-list tests left as they were;
+  `test/nodes/python-workspace_editor_spec.js` pins the highlighting on both editors.
 
 Nothing in Phase 2 is released: the parallel execution above still has to survive contact with real
 flows.
