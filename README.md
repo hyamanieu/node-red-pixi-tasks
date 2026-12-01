@@ -116,6 +116,8 @@ A Rust workspace, end to end:
    is started and the workspace stays usable by `pixi-run` instead of failing to start.
 3. Put the crate in the workspace folder (the path is in the node's log at deploy, under
    `~/.node-red-pixi/workspaces/<name>`). Cargo dependencies belong in its `Cargo.toml`.
+   **Deleting the configuration node deletes that folder, crate included** — keep the sources in
+   git and copy them back, the way you would for any environment you rebuild.
 4. Two `pixi-run` nodes, or one, with `cargo` as the command:
    - `cargo` with fixed arguments `run,--release` compiles when the sources changed and runs the
      binary otherwise. On this container that is about 36 ms per message once built, and about 0.4 s
