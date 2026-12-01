@@ -115,7 +115,10 @@ A Rust workspace, end to end:
 2. **Worker mode** → `deactivated`. There is no Python interpreter in this environment, so no worker
    is started and the workspace stays usable by `pixi-run` instead of failing to start.
 3. Put the crate in the workspace folder (the path is in the node's log at deploy, under
-   `~/.node-red-pixi/workspaces/<name>`). Cargo dependencies belong in its `Cargo.toml`.
+   `~/.node-red-pixi/workspaces/<name>`). Running
+   `pixi run -e default cargo init --name my_crate --vcs none` in that folder scaffolds one;
+   `src/main.rs` then reads its argument with `std::env::args()`. Cargo dependencies belong in its
+   `Cargo.toml`.
    **Deleting the configuration node deletes that folder, crate included** — keep the sources in
    git and copy them back, the way you would for any environment you rebuild.
 4. Two `pixi-run` nodes, or one, with `cargo` as the command:
@@ -126,7 +129,10 @@ A Rust workspace, end to end:
      (`./target/release/my_crate`) as the command, is about 24 ms per message.
 
 Payload handling is the same as for any command: the payload becomes arguments (an object becomes a
-single JSON string) and stdout becomes `msg.payload`.
+single JSON string) and stdout becomes `msg.payload`. A failing command is a catchable error, and its
+message carries the end of the tool's stderr — so a missing crate reads
+`Command failed with exit code 101: error: could not find 'Cargo.toml' in ...`, which is cargo
+telling you step 3 has not been done. `msg.error.stderr` holds the whole output.
 
 One workspace can serve both languages: list `python` and `rust` in the same manifest, keep the
 worker active, and use `python-function` for Python and `pixi-run` for the compiled program. Since

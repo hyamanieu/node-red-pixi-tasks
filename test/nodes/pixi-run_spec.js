@@ -38,6 +38,7 @@ describe('pixi-run node', function() {
                     node.warn = function() {};
                     node.error = function(err, msg) {
                         node.lastError = err && err.message ? err.message : String(err);
+                        node.lastErrorObject = err;
                         node.lastErrorMsg = msg;
                         node.errorCount = (node.errorCount || 0) + 1;
                     };
@@ -154,6 +155,37 @@ describe('pixi-run node', function() {
         expect(node.lastErrorMsg).to.equal(msg);
         expect(node.lastSent).to.equal(undefined);
         expect(node.nodeStatus).to.equal('error');
+    });
+
+    it('should put the end of stderr in the error message, where the reason is', function() {
+        // A bare "exit code 101" is what a failing cargo run looks like when the
+        // crate is missing: the reason is the last line of stderr
+        const node = new constructors['pixi-run'](makeConfig());
+        node.handleInput({ payload: 'x' });
+
+        lastChild.stderr.emit('data', Buffer.from(
+            '   Compiling nothing\n' +
+            "error: could not find `Cargo.toml` in `/data/ws` or any parent directory\n"
+        ));
+        lastChild.stderr.emit('data', Buffer.from('\n'));
+        lastChild.emit('close', 101);
+
+        expect(node.lastError).to.contain('exit code 101');
+        expect(node.lastError).to.contain('could not find `Cargo.toml`');
+        // still attached in full for callers who want it
+        expect(node.lastErrorObject.stderr).to.contain('Compiling nothing');
+    });
+
+    it('should keep a long stderr summary short', function() {
+        const node = new constructors['pixi-run'](makeConfig());
+        node.handleInput({ payload: 'x' });
+
+        lastChild.stderr.emit('data', Buffer.from('x'.repeat(2000)));
+        lastChild.emit('close', 1);
+
+        // 500 characters of tail, plus the message around it
+        expect(node.lastError.length).to.be.below(600);
+        expect(node.lastError).to.contain('exit code 1');
     });
 
     it('should kill a running command on close instead of orphaning the process', async function() {

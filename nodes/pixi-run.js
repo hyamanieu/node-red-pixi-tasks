@@ -1,14 +1,36 @@
-// pixi-run node - execute Python commands
+// pixi-run node - execute commands inside a workspace's environment
 // Executes commands via pixi run
 
 const childProcess = require('child_process');
 const path = require('path');
 const { resolvePixiPath } = require('../lib/pixi');
 
+/**
+ * Summarise a command's stderr for an error message
+ *
+ * A non-zero exit code on its own is not actionable, and the reason is
+ * normally at the end of stderr: most tools print progress first and the
+ * failure last. Returns '' when there is nothing to add.
+ *
+ * @param {string} stderr - collected stderr of the command
+ * @returns {string} - the last few non-empty lines, capped in length
+ */
+function summariseStderr(stderr) {
+    const lines = String(stderr || '')
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line.length > 0);
+    if (lines.length === 0) {
+        return '';
+    }
+    const tail = lines.slice(-3).join(' | ');
+    return tail.length > 500 ? '...' + tail.slice(-500) : tail;
+}
+
 module.exports = function(RED) {
     /**
-     * Python Run Execution Node
-     * Executes Python commands via pixi run
+     * Run Command Execution Node
+     * Executes commands via pixi run
      */
     function PixiRunNode(config) {
         RED.nodes.createNode(this, config);
@@ -220,8 +242,12 @@ module.exports = function(RED) {
                 node.nodeStatus = 'ready';
                 node.updateStatus();
             } else {
-                // Error - create error with exit code
-                const err = new Error(`Command failed with exit code ${code}`);
+                // Error - create error with exit code, and say why: most tools
+                // (cargo, pip, python) print progress first and the actual
+                // reason on the last lines of stderr, and without them the
+                // message is just "exit code 101"
+                const summary = summariseStderr(stderr);
+                const err = new Error(`Command failed with exit code ${code}` + (summary ? `: ${summary}` : ''));
                 err.exitCode = code;
                 err.stderr = stderr;
                 err.stdout = stdout;

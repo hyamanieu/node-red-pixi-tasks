@@ -12,7 +12,7 @@
         "type": "comment",
         "z": "tab-rust",
         "name": "Rust through the run node",
-        "info": " - Python is the focus of this package; the environment is a general pixi environment, so a compiled language runs through pixi-run.\n - The 'rust-env' workspace (configuration sidebar) is defined by its pixi.toml (rust = \"*\") with Worker mode 'deactivated': there is no Python interpreter in it, so no worker is started.\n - Put the crate in the workspace folder, ~/.node-red-pixi/workspaces/rust-env (the path is logged at deploy), then inject a message.\n - 'cargo run --release' compiles when the sources changed and runs the binary otherwise.",
+        "info": " - Python is the focus of this package; the environment is a general pixi environment, so a compiled language runs through pixi-run.\n - The 'rust-env' workspace (configuration sidebar) is defined by its pixi.toml (rust = \"*\") with Worker mode 'deactivated': there is no Python interpreter in it, so no worker is started.\n - One-off setup: put a crate in the workspace folder, ~/.node-red-pixi/workspaces/rust-env (the path is logged at deploy). `pixi run -e default cargo init --name rust_demo --vcs none` in that folder, then read the payload with std::env::args() in src/main.rs.\n - 'cargo run --release' compiles when the sources changed and runs the binary otherwise. Inject a message; stdout becomes msg.payload.\n - If you see 'exit code 101: error: could not find `Cargo.toml`', the crate is not in the folder yet.",
         "x": 120,
         "y": 60,
         "w": 520,
