@@ -1,0 +1,100 @@
+[
+    {
+        "id": "tab-rust",
+        "type": "tab",
+        "label": "Rust Task Demo",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "comment-rust",
+        "type": "comment",
+        "z": "tab-rust",
+        "name": "Rust through the run node",
+        "info": " - Python is the focus of this package; the environment is a general pixi environment, so a compiled language runs through pixi-run.\n - The 'rust-env' workspace (configuration sidebar) is defined by its pixi.toml (rust = \"*\") with Worker mode 'deactivated': there is no Python interpreter in it, so no worker is started.\n - Put the crate in the workspace folder, ~/.node-red-pixi/workspaces/rust-env (the path is logged at deploy), then inject a message.\n - 'cargo run --release' compiles when the sources changed and runs the binary otherwise.",
+        "x": 120,
+        "y": 60,
+        "w": 520,
+        "h": 140,
+        "wires": []
+    },
+    {
+        "id": "rust-inject",
+        "type": "inject",
+        "z": "tab-rust",
+        "name": "Trigger",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 250,
+        "wires": [
+            [
+                "rust-run"
+            ]
+        ]
+    },
+    {
+        "id": "rust-run",
+        "type": "pixi-run",
+        "z": "tab-rust",
+        "name": "cargo run --release",
+        "workspace": "d3c1f8a4b7e26910",
+        "command": "cargo",
+        "args": "run,--release",
+        "timeout": 120000,
+        "x": 350,
+        "y": 250,
+        "wires": [
+            [
+                "rust-debug"
+            ]
+        ]
+    },
+    {
+        "id": "rust-debug",
+        "type": "debug",
+        "z": "tab-rust",
+        "name": "Program output",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 600,
+        "y": 250,
+        "wires": []
+    },
+    {
+        "id": "d3c1f8a4b7e26910",
+        "type": "pixi-workspace",
+        "name": "rust-env",
+        "definitionMode": "toml",
+        "dependencies": "rust",
+        "manifest": "[workspace]\nname = \"rust-env\"\nchannels = [\"conda-forge\"]\nplatforms = [\"linux-64\"]\n\n[dependencies]\nrust = \"*\"\n",
+        "environment": "default",
+        "startupTimeout": 120000,
+        "workerMode": "deactivated"
+    },
+    {
+        "id": "b7f4e2a9c15d3806",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@hyamanieu/node-red-pixi-tasks": "1.0.0"
+        }
+    }
+]

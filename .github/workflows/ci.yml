@@ -87,3 +87,36 @@ jobs:
             -c "npm install --include=dev --no-audit --no-fund --ignore-scripts \
                 && npm install --no-save --no-audit --no-fund --ignore-scripts node-red@${{ matrix.node_red }} \
                 && npm test"
+
+  # A Rust environment has no Python in it, so it cannot be covered by the
+  # matrix above: it needs its own suite (test/nodes/rust_end_to_end_spec.js)
+  # which installs a real rust toolchain through pixi. One execution only —
+  # Node-RED 5 on the debian image — because the point is that the escape hatch
+  # works at all, not that it works on every Node-RED version.
+  rust:
+    name: Rust environment (Node-RED 5)
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the dev container image
+        run: |
+          docker build \
+            --build-arg NODE_RED_IMAGE=nodered/node-red:5-debian \
+            -t node-red-pixi-tasks-rust-ci .
+
+      - name: Run the Rust end-to-end spec in the container
+        timeout-minutes: 35
+        run: |
+          docker run --rm \
+            --user root \
+            -e NRPYRUN_TEST_RUST=1 \
+            -e NRPYRUN_TEST_PYTHON_ENV=py314 \
+            -v "$GITHUB_WORKSPACE:/data/node-red-node-red-python-tasks" \
+            -w /data/node-red-node-red-python-tasks \
+            --entrypoint /bin/sh \
+            node-red-pixi-tasks-rust-ci \
+            -c "npm install --include=dev --no-audit --no-fund --ignore-scripts \
+                && npx mocha test/nodes/rust_end_to_end_spec.js"
