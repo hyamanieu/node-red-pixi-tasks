@@ -41,7 +41,16 @@ module.exports = function(RED) {
         // Check if we have a workspace at all; if it exists but is still
         // initializing, wait for its worker instead of failing immediately
         if (!this.workspaceNode) {
-            this.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+            this.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
+            this.nodeStatus = 'error';
+        } else if (this.workspaceNode.workerMode === 'deactivated') {
+            // The workspace deliberately runs no worker (a Rust-only
+            // environment, for instance). Remember it as a definition failure
+            // so every incoming message fails with this error, the same way a
+            // failed define does, instead of queueing behind a worker that
+            // will never arrive.
+            this.defineError = new Error(RED._('python-function.errors.workerDeactivated', { defaultValue: 'This workspace runs no worker (Worker mode "deactivated"), so it cannot call Python functions' }));
+            this.error(this.defineError);
             this.nodeStatus = 'error';
         } else {
             // Wait for worker to be ready, then define function
@@ -68,7 +77,7 @@ module.exports = function(RED) {
 
         if (!node.workspaceNode) {
             node.nodeStatus = 'error';
-            node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+            node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             node.updateStatus();
             return;
         }
@@ -89,13 +98,13 @@ module.exports = function(RED) {
                 node.attachToWorker(workerManager);
             } else if (node.workspaceNode.workerStatus === 'error') {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+                node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
             } else if (Date.now() < deadline) {
                 setTimeout(waitForManager, 500);
             } else {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+                node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
             }
         };
@@ -198,7 +207,7 @@ module.exports = function(RED) {
         }
 
         if (!node.workspaceNode) {
-            const err = new Error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+            const err = new Error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             node.error(err, msg);
             node.nodeStatus = 'error';
             node.updateStatus();

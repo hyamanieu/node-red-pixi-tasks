@@ -115,7 +115,7 @@
     },
     {
         "id": "862d3654b058f00f",
-        "type": "python-workspace",
+        "type": "pixi-workspace",
         "name": "local-python",
         "dependencies": "python=3.11\ntoolz",
         "environment": "default",
@@ -127,7 +127,7 @@
         "type": "global-config",
         "env": [],
         "modules": {
-            "@hyamanieu/node-red-python-tasks": "0.1.0"
+            "@hyamanieu/node-red-pixi-tasks": "0.1.0"
         }
     }
 ]

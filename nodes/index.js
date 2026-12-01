@@ -6,13 +6,13 @@
 
 module.exports = {
     // These are loaded individually by Node-RED, but we export them here for completeness
-    get pythonWorkspace() {
-        return require('./python-workspace');
+    get pixiWorkspace() {
+        return require('./pixi-workspace');
     },
     get pythonFunction() {
         return require('./python-function');
     },
-    get pythonRun() {
-        return require('./python-run');
+    get pixiRun() {
+        return require('./pixi-run');
     }
 };

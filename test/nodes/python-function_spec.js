@@ -73,7 +73,7 @@ describe('python-function node', function() {
         };
     }
 
-    // Minimal fake of the python-workspace config node
+    // Minimal fake of the pixi-workspace config node
     function makeWorkspaceNode() {
         const manager = makeWorkerManager();
         return {
@@ -125,6 +125,25 @@ describe('python-function node', function() {
 
         expect(node.nodeStatus).to.equal('error');
         expect(node.errorCount).to.equal(1);
+    });
+
+    it('should report an error instead of queueing when the workspace runs no worker', function() {
+        // a Rust-only environment: installed, usable by pixi-run, no worker
+        workspaceNode.workerMode = 'deactivated';
+        workspaceNode.workerStatus = 'ready';
+
+        const node = new constructors['python-function'](makeConfig());
+
+        expect(node.nodeStatus).to.equal('error');
+        expect(node.errorCount).to.equal(1);
+        expect(node.lastError).to.contain('deactivated');
+
+        // an incoming message fails with that error rather than waiting for a
+        // worker that will never arrive
+        node.handleInput({ payload: 2 });
+        expect(node.lastErrorMsg).to.deep.equal({ payload: 2 });
+        expect(node.errorCount).to.equal(2);
+        expect(node.lastSent).to.be.undefined;
     });
 
     it('should wait for a still-initializing workspace instead of erroring, then define the function', async function() {

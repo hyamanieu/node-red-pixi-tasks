@@ -1,12 +1,12 @@
 <script type="text/javascript">
 (function() {
     'use strict';
-    RED.nodes.registerType('python-run',{
-        category: 'python',
+    RED.nodes.registerType('pixi-run',{
+        category: 'pixi',
         color: '#306998',
         defaults: {
             name: {value: ''},
-            workspace: {type: 'python-workspace', required: true},
+            workspace: {type: 'pixi-workspace', required: true},
             command: {value: '', required: true},
             args: {value: ''},
             timeout: {value: 30000}
@@ -15,7 +15,7 @@
         outputs: 1,
         icon: "font-awesome/fa-terminal",
         label: function() {
-            return this.name || "Python Run";
+            return this.name || "Run command";
         },
         oneditprepare: function() {
             // Configure timeout as number
@@ -28,20 +28,20 @@
 }());
 </script>
 
-<script type="text/html" data-template-name="python-run">
+<script type="text/html" data-template-name="pixi-run">
     <div class="form-row">
         <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
         <input type="text" id="node-input-name" placeholder="Name">
     </div>
     <div class="form-row">
-        <label for="node-input-workspace"><i class="fa fa-cog"></i> Python Workspace</label>
+        <label for="node-input-workspace"><i class="fa fa-cog"></i> Workspace</label>
         <input type="text" id="node-input-workspace">
-        <div class="form-tip">Select a configured Python workspace</div>
+        <div class="form-tip">Select a configured workspace</div>
     </div>
     <div class="form-row">
         <label for="node-input-command"><i class="fa fa-terminal"></i> Command</label>
         <input type="text" id="node-input-command" placeholder="python-script">
-        <div class="form-tip">Command to execute inside the Python workspace</div>
+        <div class="form-tip">Command to execute inside the workspace's environment. Runs whether or not the workspace has a worker.</div>
     </div>
     <div class="form-row">
         <label for="node-input-args"><i class="fa fa-list"></i> Fixed Arguments</label>
@@ -55,8 +55,8 @@
     </div>
 </script>
 
-<script type="text/html" data-help-name="python-run">
-    <p>Executes a command inside the selected Python environment for each input message.</p>
+<script type="text/html" data-help-name="pixi-run">
+    <p>Executes a command inside the selected workspace's environment for each input message.</p>
     <h3>Inputs</h3>
     <dl class="message-properties">
         <dt>payload <span class="property-type">any</span></dt>
@@ -68,5 +68,6 @@
         <dd>The command's stdout (trimmed). All other <code>msg</code> properties are preserved.</dd>
     </dl>
     <h3>Details</h3>
-    <p><b>Command:</b> Resolved via the PATH of the workspace's Python environment. <b>Timeout:</b> per-call, in ms; 0 disables. Non-zero exit codes and timeouts are reported via <code>node.error</code>, so <b>catch</b> nodes handle them.</p>
+    <p><b>Command:</b> Resolved via the PATH of the workspace's environment. <b>Timeout:</b> per-call, in ms; 0 disables. Non-zero exit codes and timeouts are reported via <code>node.error</code>, so <b>catch</b> nodes handle them.</p>
+    <p><b>Compiled languages:</b> this node runs any executable the environment provides, so it is also how you build and run Rust. A command such as <code>cargo run --release</code> compiles when the sources changed and runs the binary otherwise, which keeps the flow correct without a separate build step. Point the workspace at a <code>pixi.toml</code> that depends on <code>rust</code>, set its <b>Worker mode</b> to <b>deactivated</b>, and put the crate inside the workspace folder.</p>
 </script>

@@ -1,4 +1,4 @@
-// python-run node - execute Python commands
+// pixi-run node - execute Python commands
 // Executes commands via pixi run
 
 const childProcess = require('child_process');
@@ -10,7 +10,7 @@ module.exports = function(RED) {
      * Python Run Execution Node
      * Executes Python commands via pixi run
      */
-    function PythonRunNode(config) {
+    function PixiRunNode(config) {
         RED.nodes.createNode(this, config);
 
         // Store configuration
@@ -40,11 +40,11 @@ module.exports = function(RED) {
         // Only a missing workspace node or a missing command is an error now;
         // handleInput re-checks the workspace when a message actually arrives.
         if (!this.workspaceNode) {
-            this.error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+            this.error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             this.nodeStatus = 'error';
             this.updateStatus();
         } else if (!this.command) {
-            this.error(RED._('python-run.errors.noCommand', { defaultValue: 'Command is required' }));
+            this.error(RED._('pixi-run.errors.noCommand', { defaultValue: 'Command is required' }));
             this.nodeStatus = 'error';
             this.updateStatus();
         } else {
@@ -70,7 +70,7 @@ module.exports = function(RED) {
      * resolves later), so poll instead of failing; if the workspace reports
      * an error, surface it here.
      */
-    PythonRunNode.prototype.waitForWorkspace = function() {
+    PixiRunNode.prototype.waitForWorkspace = function() {
         const node = this;
         const timeoutMs = (node.workspaceNode && node.workspaceNode.startupTimeout) || 120000;
         const deadline = Date.now() + timeoutMs;
@@ -78,7 +78,7 @@ module.exports = function(RED) {
         const check = function() {
             if (!node.workspaceNode) {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+                node.error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
                 return;
             }
@@ -89,7 +89,7 @@ module.exports = function(RED) {
             }
             if (node.workspaceNode.workerStatus === 'error') {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+                node.error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
                 return;
             }
@@ -97,7 +97,7 @@ module.exports = function(RED) {
                 node.workspacePollTimer = setTimeout(check, 500);
             } else {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+                node.error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
             }
         };
@@ -108,18 +108,18 @@ module.exports = function(RED) {
      * Handle input message
      * @param {object} msg - input message
      */
-    PythonRunNode.prototype.handleInput = function(msg) {
+    PixiRunNode.prototype.handleInput = function(msg) {
         const node = this;
 
         // Check if we have a valid environment
         if (!node.workspaceNode || !node.workspaceNode.isValid()) {
-            const err = new Error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+            const err = new Error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             node.error(err, msg);
             return;
         }
 
         if (!node.command) {
-            const err = new Error(RED._('python-run.errors.noCommand', { defaultValue: 'Command is required' }));
+            const err = new Error(RED._('pixi-run.errors.noCommand', { defaultValue: 'Command is required' }));
             node.error(err, msg);
             return;
         }
@@ -248,7 +248,7 @@ module.exports = function(RED) {
     /**
      * Update node status display
      */
-    PythonRunNode.prototype.updateStatus = function() {
+    PixiRunNode.prototype.updateStatus = function() {
         let statusText = '';
         let statusClass = '';
 
@@ -281,7 +281,7 @@ module.exports = function(RED) {
      * Clean up resources
      * @param {Function} [done] - callback when done
      */
-    PythonRunNode.prototype.cleanup = function(done) {
+    PixiRunNode.prototype.cleanup = function(done) {
         // Stop polling for the workspace if the node is closed mid-startup
         if (this.workspacePollTimer) {
             clearTimeout(this.workspacePollTimer);
@@ -303,6 +303,6 @@ module.exports = function(RED) {
         }
     };
 
-    RED.nodes.registerType("python-run", PythonRunNode);
+    RED.nodes.registerType("pixi-run", PixiRunNode);
 };
 

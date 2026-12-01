@@ -466,7 +466,7 @@
     },
     {
         "id": "d16a4698337f6af7",
-        "type": "python-workspace",
+        "type": "pixi-workspace",
         "name": "py314",
         "dependencies": "python-freethreading=3.14",
         "environment": "default",
@@ -475,7 +475,7 @@
     },
     {
         "id": "4d257f206ab387f3",
-        "type": "python-workspace",
+        "type": "pixi-workspace",
         "name": "py313",
         "dependencies": "python=3.13",
         "environment": "default",
@@ -487,7 +487,7 @@
         "type": "global-config",
         "env": [],
         "modules": {
-            "@hyamanieu/node-red-python-tasks": "0.1.0"
+            "@hyamanieu/node-red-pixi-tasks": "0.1.0"
         }
     }
 ]

@@ -22,9 +22,9 @@ helper.init(require.resolve('node-red'));
 
 const ProjectManager = require('../../lib/project-manager');
 const WorkerManager = require('../../lib/worker');
-const workspaceNode = require('../../nodes/python-workspace');
+const workspaceNode = require('../../nodes/pixi-workspace');
 const functionNode = require('../../nodes/python-function');
-const runNode = require('../../nodes/python-run');
+const runNode = require('../../nodes/pixi-run');
 const injectNode = require('@node-red/nodes/core/common/20-inject.js');
 const coreFunctionNode = require('@node-red/nodes/core/function/10-function.js');
 const debugNode = require('@node-red/nodes/core/common/21-debug.js');
@@ -57,7 +57,7 @@ describe('examples/throughput.json in a real Node-RED runtime (node-red-node-tes
     beforeEach(function(done) {
         // Isolate the workspace root so module-load reconciliation finds no
         // workspaces and never touches a real flows file
-        process.env.NODE_RED_PYTHON_ENV_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nrp-thr-'));
+        process.env.NODE_RED_PIXI_ENV_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nrp-thr-'));
 
         helper.startServer(done);
 
@@ -120,7 +120,7 @@ describe('examples/throughput.json in a real Node-RED runtime (node-red-node-tes
         const py = helper.getNode('8bafa94af61dd648');
         // A node type missing from the load list above makes Node-RED drop the
         // whole flow, so report that cause instead of timing out below
-        expect(ws, 'python-workspace node was not created (unregistered node type in the flow?)').to.not.be.null;
+        expect(ws, 'pixi-workspace node was not created (unregistered node type in the flow?)').to.not.be.null;
         expect(py, 'python-function node was not created (unregistered node type in the flow?)').to.not.be.null;
         await waitFor(() => ws && ws.workerStatus === 'ready');
         await waitFor(() => py && py.isFunctionDefined === true);

@@ -2,11 +2,11 @@
 (function() {
     'use strict';
     RED.nodes.registerType('python-function',{
-        category: 'python',
+        category: 'pixi',
         color: '#306998',
         defaults: {
             name: {value: ''},
-            workspace: {type: 'python-workspace', required: true},
+            workspace: {type: 'pixi-workspace', required: true},
             functionBody: {value: ''},
             imports: {value: ''},
             timeout: {value: 30000}

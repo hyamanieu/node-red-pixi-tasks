@@ -19,9 +19,9 @@ helper.init(require.resolve('node-red'));
 const childProcess = require('child_process');
 const ProjectManager = require('../../lib/project-manager');
 const WorkerManager = require('../../lib/worker');
-const workspaceNode = require('../../nodes/python-workspace');
+const workspaceNode = require('../../nodes/pixi-workspace');
 const functionNode = require('../../nodes/python-function');
-const runNode = require('../../nodes/python-run');
+const runNode = require('../../nodes/pixi-run');
 const catchNode = require('@node-red/nodes/core/common/25-catch.js');
 
 describe('nodes in a real Node-RED runtime (node-red-node-test-helper)', function() {
@@ -33,9 +33,9 @@ describe('nodes in a real Node-RED runtime (node-red-node-test-helper)', functio
 
     function makeFlow() {
         return [
-            { id: 'ws1', type: 'python-workspace', name: 'Test Env', dependencies: 'python=3.13', environment: 'default', startupTimeout: 5000 },
+            { id: 'ws1', type: 'pixi-workspace', name: 'Test Env', dependencies: 'python=3.13', environment: 'default', startupTimeout: 5000 },
             { id: 'f1', type: 'python-function', name: 'double', workspace: 'ws1', functionBody: 'return payload * 2', imports: '', timeout: 5000, wires: [['h1']] },
-            { id: 'r1', type: 'python-run', name: 'run', workspace: 'ws1', command: 'mycmd', args: '', timeout: 5000, wires: [['h3']] },
+            { id: 'r1', type: 'pixi-run', name: 'run', workspace: 'ws1', command: 'mycmd', args: '', timeout: 5000, wires: [['h3']] },
             { id: 'c1', type: 'catch', wires: [['h2']] },
             { id: 'h1', type: 'helper' },
             { id: 'h2', type: 'helper' },
@@ -66,7 +66,7 @@ describe('nodes in a real Node-RED runtime (node-red-node-test-helper)', functio
     beforeEach(function(done) {
         // Isolate the workspace root so module-load reconciliation finds no
         // workspaces and never touches the real flows file
-        process.env.NODE_RED_PYTHON_ENV_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nrp-helper-'));
+        process.env.NODE_RED_PIXI_ENV_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nrp-helper-'));
 
         helper.startServer(done);
 
@@ -169,7 +169,7 @@ describe('nodes in a real Node-RED runtime (node-red-node-test-helper)', functio
         expect(err.traceback).to.match(/ZeroDivisionError/);
     });
 
-    it('returns captured stdout from python-run on success', async function() {
+    it('returns captured stdout from pixi-run on success', async function() {
         callBehavior = payload => payload;
         await helper.load([workspaceNode, functionNode, runNode, catchNode], makeFlow());
         await waitFor(() => helper.getNode('ws1').workerStatus === 'ready');
@@ -190,7 +190,7 @@ describe('nodes in a real Node-RED runtime (node-red-node-test-helper)', functio
         expect(msg.payload).to.equal('hello world');
     });
 
-    it('routes a non-zero python-run exit status to a real catch node with the exit code', async function() {
+    it('routes a non-zero pixi-run exit status to a real catch node with the exit code', async function() {
         callBehavior = payload => payload;
         await helper.load([workspaceNode, functionNode, runNode, catchNode], makeFlow());
         await waitFor(() => helper.getNode('ws1').workerStatus === 'ready');

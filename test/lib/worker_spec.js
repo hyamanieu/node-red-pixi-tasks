@@ -191,7 +191,7 @@ pm = "pip"
     });
 
     describe('stop during startup (deleted config node)', function() {
-        // Regression: deleting a python-workspace config node runs close() ->
+        // Regression: deleting a pixi-workspace config node runs close() ->
         // stop() while start() is still awaiting the pixi install check. The
         // in-flight start() must not spawn afterwards, and the resulting
         // spawn ENOENT (the workspace folder is already deleted) must not

@@ -1,4 +1,4 @@
-// Test suite for nodes/python-run.js
+// Test suite for nodes/pixi-run.js
 
 const chai = require('chai');
 const expect = chai.expect;
@@ -8,7 +8,7 @@ const os = require('os');
 const { EventEmitter } = require('events');
 const childProcess = require('child_process');
 
-const runNodeModule = require('../../nodes/python-run');
+const runNodeModule = require('../../nodes/pixi-run');
 
 // Fake ChildProcess: an event emitter with stdout/stderr emitters and a kill spy
 function makeFakeChild() {
@@ -21,7 +21,7 @@ function makeFakeChild() {
     return child;
 }
 
-describe('python-run node', function() {
+describe('pixi-run node', function() {
     let constructors;
     let workspaceNode;
     let spawnCalls;
@@ -106,7 +106,7 @@ describe('python-run node', function() {
     it('should error on input when the workspace does not exist', function() {
         workspaceNode = null;
         runNodeModule(createMockRED());
-        const node = new constructors['python-run'](makeConfig());
+        const node = new constructors['pixi-run'](makeConfig());
         expect(node.nodeStatus).to.equal('error');
 
         const msg = { payload: 'x' };
@@ -117,7 +117,7 @@ describe('python-run node', function() {
     });
 
     it('should run the command with fixed args plus stringified payload and send stdout as payload', function() {
-        const node = new constructors['python-run'](makeConfig());
+        const node = new constructors['pixi-run'](makeConfig());
         const msg = { payload: 'hello', topic: 't1' };
         node.handleInput(msg);
 
@@ -134,7 +134,7 @@ describe('python-run node', function() {
     });
 
     it('should pass an array payload as positional arguments and an object as one JSON argument', function() {
-        const node = new constructors['python-run'](makeConfig({ args: '' }));
+        const node = new constructors['pixi-run'](makeConfig({ args: '' }));
         node.handleInput({ payload: [1, 'two'] });
         expect(spawnCalls[0].args.slice(5)).to.deep.equal(['1', 'two']);
 
@@ -143,7 +143,7 @@ describe('python-run node', function() {
     });
 
     it('should report a non-zero exit code via node.error with the msg', function() {
-        const node = new constructors['python-run'](makeConfig());
+        const node = new constructors['pixi-run'](makeConfig());
         const msg = { payload: 'x' };
         node.handleInput(msg);
 
@@ -157,7 +157,7 @@ describe('python-run node', function() {
     });
 
     it('should kill a running command on close instead of orphaning the process', async function() {
-        const node = new constructors['python-run'](makeConfig());
+        const node = new constructors['pixi-run'](makeConfig());
         node.handleInput({ payload: 'x' });
         expect(node.activeProcesses.size).to.equal(1);
 

@@ -12,7 +12,7 @@
         "type": "comment",
         "z": "tab-1",
         "name": "Python Functions Demo",
-        "info": " - inject a number, python-function doubles it\n - inject an array, toolz counts words\n - python-run runs a one-liner script. The 'Local Python' workspace (see the configuration sidebar) provides the Python environment.",
+        "info": " - inject a number, python-function doubles it\n - inject an array, toolz counts words\n - pixi-run runs a one-liner script. The 'Local Python' workspace (see the configuration sidebar) provides the Python environment.",
         "x": 120,
         "y": 60,
         "wires": []
@@ -53,7 +53,7 @@
     },
     {
         "id": "run-1",
-        "type": "python-run",
+        "type": "pixi-run",
         "z": "tab-1",
         "name": "Run Python Script",
         "workspace": "862d3654b058f00f",
@@ -208,7 +208,7 @@
     },
     {
         "id": "862d3654b058f00f",
-        "type": "python-workspace",
+        "type": "pixi-workspace",
         "name": "local-python",
         "dependencies": "python=3.11\ntoolz",
         "environment": "default",
@@ -220,7 +220,7 @@
         "type": "global-config",
         "env": [],
         "modules": {
-            "@hyamanieu/node-red-python-tasks": "0.1.0"
+            "@hyamanieu/node-red-pixi-tasks": "0.1.0"
         }
     }
 ]

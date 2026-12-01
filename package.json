@@ -1,11 +1,15 @@
 {
-  "name": "@hyamanieu/node-red-python-tasks",
+  "name": "@hyamanieu/node-red-pixi-tasks",
   "version": "1.0.0",
-  "description": "Node-RED nodes for calling Python functions from your flows",
+  "description": "Node-RED nodes that run Python functions and commands in reproducible pixi environments",
   "keywords": [
     "node-red",
     "python",
-    "pixi"
+    "pixi",
+    "rust",
+    "conda",
+    "reproducible",
+    "parallel"
   ],
   "license": "MIT",
   "author": "",
@@ -32,9 +36,9 @@
   "node-red": {
     "version": ">=4.0.0",
     "nodes": {
-      "python-workspace": "nodes/python-workspace.js",
+      "pixi-workspace": "nodes/pixi-workspace.js",
       "python-function": "nodes/python-function.js",
-      "python-run": "nodes/python-run.js"
+      "pixi-run": "nodes/pixi-run.js"
     }
   },
   "dependencies": {},

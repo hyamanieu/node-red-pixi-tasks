@@ -1,4 +1,4 @@
-// Test suite for the editor side of nodes/python-workspace.html
+// Test suite for the editor side of nodes/pixi-workspace.html
 //
 // The TOML editor is the one part of this node that cannot be exercised through
 // the runtime, and it broke silently once already: Ace had a mode, Monaco did
@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const HTML_PATH = path.join(__dirname, '..', '..', 'nodes', 'python-workspace.html');
+const HTML_PATH = path.join(__dirname, '..', '..', 'nodes', 'pixi-workspace.html');
 
 // Tokens the bundled Monaco themes colour (grep of `token:"..."` rules in
 // @node-red/editor-client/public/vendor/monaco/dist/editor.js). A token outside
@@ -33,7 +33,7 @@ function readEditorScript() {
     const html = fs.readFileSync(HTML_PATH, 'utf8');
     const match = /<script type="text\/javascript">([\s\S]*?)<\/script>/.exec(html);
     if (!match) {
-        throw new Error('no script block in nodes/python-workspace.html');
+        throw new Error('no script block in nodes/pixi-workspace.html');
     }
     return match[1];
 }
@@ -140,7 +140,7 @@ function loadDialog(options) {
     };
     sandbox.window = sandbox;
     vm.createContext(sandbox);
-    vm.runInContext(readEditorScript(), sandbox, { filename: 'python-workspace.html' });
+    vm.runInContext(readEditorScript(), sandbox, { filename: 'pixi-workspace.html' });
 
     result.sandbox = sandbox;
     return result;
@@ -210,7 +210,7 @@ function aceStartRules(definitions, sandbox) {
     return rules.$rules.start;
 }
 
-describe('python-workspace editor (TOML highlighting)', function() {
+describe('pixi-workspace editor (TOML highlighting)', function() {
 
     describe('Ace', function() {
         it('should define an ace/mode/toml so the bundled Ace build can highlight the manifest', function() {
