@@ -176,6 +176,55 @@ describe('pixi-workspace node', function() {
     });
 
     describe('workspace creation', function() {
+        it('should write the project files the node carries into the workspace', async function() {
+            const calls = [];
+            stubCreateProject(calls);
+            stubWorkerStart();
+
+            RED = createMockRED({});
+            workspaceNodeModule(RED);
+            const node = new constructors['pixi-workspace']({
+                id: 'node-rust',
+                name: 'Rust env',
+                definitionMode: 'toml',
+                manifest: '[workspace]\nname = "rust-env"\nplatforms = ["linux-64"]\n\n[dependencies]\nrust = "*"\n',
+                workerMode: 'deactivated',
+                files: [
+                    { path: 'Cargo.toml', content: '[package]\nname = "demo"\n' },
+                    { path: 'src/main.rs', content: 'fn main() {}\n' }
+                ]
+            });
+            await settle(node);
+
+            const dir = path.join(rootDir, 'Rust-env');
+            expect(fs.readFileSync(path.join(dir, 'Cargo.toml'), 'utf8')).to.equal('[package]\nname = "demo"\n');
+            expect(fs.readFileSync(path.join(dir, 'src', 'main.rs'), 'utf8')).to.equal('fn main() {}\n');
+            // recorded in the metadata so the node comes back with its program
+            expect(ProjectManager.readWorkspaceMeta(dir).files).to.have.lengthOf(2);
+        });
+
+        it('should fail loudly when a project file path escapes the workspace', async function() {
+            const calls = [];
+            stubCreateProject(calls);
+            stubWorkerStart();
+
+            RED = createMockRED({});
+            workspaceNodeModule(RED);
+            const node = new constructors['pixi-workspace']({
+                id: 'node-escape',
+                name: 'Escape env',
+                definitionMode: 'toml',
+                manifest: '[workspace]\nname = "escape"\n',
+                workerMode: 'deactivated',
+                files: [{ path: '../escape.rs', content: 'x' }]
+            });
+            await settle(node);
+
+            expect(node.workerStatus).to.equal('error');
+            expect(node.lastError).to.contain('workspace folder');
+            expect(fs.existsSync(path.join(rootDir, 'escape.rs'))).to.be.false;
+        });
+
         it('should name the workspace folder after the user-given name and record metadata', async function() {
             const calls = [];
             stubCreateProject(calls);

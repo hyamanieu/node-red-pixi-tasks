@@ -12,7 +12,7 @@
         "type": "comment",
         "z": "tab-rust",
         "name": "Rust through the run node",
-        "info": " - Python is the focus of this package; the environment is a general pixi environment, so a compiled language runs through pixi-run.\n - The 'rust-env' workspace (configuration sidebar) is defined by its pixi.toml (rust = \"*\") with Worker mode 'deactivated': there is no Python interpreter in it, so no worker is started.\n - One-off setup: put a crate in the workspace folder, ~/.node-red-pixi/workspaces/rust-env (the path is logged at deploy). `pixi run -e default cargo init --name rust_demo --vcs none` in that folder, then read the payload with std::env::args() in src/main.rs.\n - 'cargo run --release' compiles when the sources changed and runs the binary otherwise. Inject a message; stdout becomes msg.payload.\n - If you see 'exit code 101: error: could not find `Cargo.toml`', the crate is not in the folder yet.",
+        "info": " - Python is the focus of this package; the environment is a general pixi environment, so a compiled language runs through pixi-run.\n - The 'rust-env' workspace (configuration sidebar) is defined by its pixi.toml (rust = \"*\") with Worker mode 'deactivated': there is no Python interpreter in it, so no worker is started.\n - The program lives in that node: open it and you find its Project files, Cargo.toml and src/main.rs, written into the workspace folder at deploy. Nothing to create on disk.\n - 'cargo run --release' compiles when the sources changed and runs the binary otherwise. Inject a message; stdout becomes msg.payload.\n - Edit src/main.rs in the node, deploy, inject again: it recompiles, in well under a second once the toolchain is installed.",
         "x": 120,
         "y": 60,
         "w": 520,
@@ -87,7 +87,17 @@
         "manifest": "[workspace]\nname = \"rust-env\"\nchannels = [\"conda-forge\"]\nplatforms = [\"linux-64\"]\n\n[dependencies]\nrust = \"*\"\n",
         "environment": "default",
         "startupTimeout": 120000,
-        "workerMode": "deactivated"
+        "workerMode": "deactivated",
+        "files": [
+            {
+                "path": "Cargo.toml",
+                "content": "[package]\nname = \"rust_demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n"
+            },
+            {
+                "path": "src/main.rs",
+                "content": "fn main() {\n    // the payload arrives as the first argument (a string: an object payload\n    // is passed as one JSON string, a scalar as its string form)\n    let arg = std::env::args().nth(1).unwrap_or_default();\n    println!(\"rust saw: {}\", arg);\n}\n"
+            }
+        ]
     },
     {
         "id": "b7f4e2a9c15d3806",

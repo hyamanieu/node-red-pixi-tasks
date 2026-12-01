@@ -414,6 +414,95 @@ describe('ProjectManager', function() {
         });
     });
 
+    describe('project files', function() {
+        let workspaceDir;
+
+        beforeEach(function() {
+            workspaceDir = path.join(rootDir, 'files-env');
+            fs.mkdirSync(workspaceDir, { recursive: true });
+            fs.writeFileSync(path.join(workspaceDir, 'pixi.toml'), '[workspace]\nname = "files-env"\n');
+        });
+
+        it('should write nested project files into the workspace folder', async function() {
+            const result = await ProjectManager.writeWorkspaceFiles(workspaceDir, [
+                { path: 'Cargo.toml', content: '[package]\nname = "demo"\n' },
+                { path: 'src/main.rs', content: 'fn main() {}\n' }
+            ]);
+
+            expect(result.written).to.deep.equal(['Cargo.toml', 'src/main.rs']);
+            expect(fs.readFileSync(path.join(workspaceDir, 'Cargo.toml'), 'utf8')).to.equal('[package]\nname = "demo"\n');
+            expect(fs.readFileSync(path.join(workspaceDir, 'src', 'main.rs'), 'utf8')).to.equal('fn main() {}\n');
+        });
+
+        it('should not rewrite a file whose content did not change', async function() {
+            const files = [{ path: 'src/main.rs', content: 'fn main() {}\n' }];
+            await ProjectManager.writeWorkspaceFiles(workspaceDir, files);
+
+            const target = path.join(workspaceDir, 'src', 'main.rs');
+            const firstWrite = fs.statSync(target).mtimeMs;
+            await new Promise(resolve => setTimeout(resolve, 20));
+
+            const result = await ProjectManager.writeWorkspaceFiles(workspaceDir, files);
+
+            expect(result.written).to.deep.equal([]);
+            expect(result.unchanged).to.deep.equal(['src/main.rs']);
+            // an untouched mtime is what keeps a build from re-running
+            expect(fs.statSync(target).mtimeMs).to.equal(firstWrite);
+        });
+
+        it('should refuse a path that escapes the workspace', async function() {
+            for (const unsafe of ['../outside.rs', '/etc/passwd', 'src/../../outside.rs']) {
+                let error = null;
+                try {
+                    await ProjectManager.writeWorkspaceFiles(workspaceDir, [{ path: unsafe, content: 'x' }]);
+                } catch (err) {
+                    error = err;
+                }
+                expect(error, unsafe).to.be.an('error');
+                expect(error.message).to.contain('workspace folder');
+            }
+            expect(fs.existsSync(path.join(rootDir, 'outside.rs'))).to.be.false;
+        });
+
+        it('should refuse to replace a file the workspace manages', async function() {
+            let error = null;
+            try {
+                await ProjectManager.writeWorkspaceFiles(workspaceDir, [{ path: 'pixi.toml', content: '[dependencies]' }]);
+            } catch (err) {
+                error = err;
+            }
+            expect(error).to.be.an('error');
+            expect(error.message).to.contain('managed by the workspace');
+            expect(fs.readFileSync(path.join(workspaceDir, 'pixi.toml'), 'utf8')).to.contain('[workspace]');
+        });
+
+        it('should remove files the node no longer carries, and keep the rest', async function() {
+            const previous = [
+                { path: 'src/main.rs', content: 'fn main() {}\n' },
+                { path: 'src/old.rs', content: 'fn old() {}\n' }
+            ];
+            await ProjectManager.writeWorkspaceFiles(workspaceDir, previous);
+
+            const current = [{ path: 'src/main.rs', content: 'fn main() {}\n' }];
+            const removed = await ProjectManager.removeProjectFiles(workspaceDir, previous, current);
+
+            expect(removed).to.deep.equal(['src/old.rs']);
+            expect(fs.existsSync(path.join(workspaceDir, 'src', 'main.rs'))).to.be.true;
+            expect(fs.existsSync(path.join(workspaceDir, 'src', 'old.rs'))).to.be.false;
+        });
+
+        it('should never remove a managed file, even if the metadata mentions one', async function() {
+            const removed = await ProjectManager.removeProjectFiles(
+                workspaceDir,
+                [{ path: 'pixi.toml' }, { path: '../outside.rs' }],
+                []
+            );
+
+            expect(removed).to.deep.equal([]);
+            expect(fs.existsSync(path.join(workspaceDir, 'pixi.toml'))).to.be.true;
+        });
+    });
+
     describe('listWorkspaces', function() {
         it('should list every workspace folder with a manifest, sorted by name', function() {
             const wsA = path.join(rootDir, 'ws-a');

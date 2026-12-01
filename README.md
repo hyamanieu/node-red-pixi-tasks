@@ -71,7 +71,9 @@ line and parsing stdout by hand.
   and builds it as a pixi workspace. Owned once, referenced by many nodes. Its dependencies can be
   listed one per line, or the environment can be defined by writing its complete manifest
   (`pixi.toml`) for cases the list cannot express, such as extra channels, several platforms or
-  optional features.
+  optional features. It also carries the environment's **project files** — the program it runs, as
+  path/content pairs written into the workspace at deploy — which is how a compiled language lives in
+  the flow rather than in a folder on the host.
 - `python-function`: references a `pixi-workspace` and stores a Python function body as text, authored
   in the edit dialog (like Node-RED's core function node, but Python). You can also list modules to
   pre-import, so the function body can use them without import statements. This node needs the
@@ -114,13 +116,13 @@ A Rust workspace, end to end:
 
 2. **Worker mode** → `deactivated`. There is no Python interpreter in this environment, so no worker
    is started and the workspace stays usable by `pixi-run` instead of failing to start.
-3. Put the crate in the workspace folder (the path is in the node's log at deploy, under
-   `~/.node-red-pixi/workspaces/<name>`). Running
-   `pixi run -e default cargo init --name my_crate --vcs none` in that folder scaffolds one;
-   `src/main.rs` then reads its argument with `std::env::args()`. Cargo dependencies belong in its
-   `Cargo.toml`.
-   **Deleting the configuration node deletes that folder, crate included** — keep the sources in
-   git and copy them back, the way you would for any environment you rebuild.
+3. Write the program in the same node, under **Project files**: each row is a path relative to the
+   workspace folder and its content. A Rust program is two rows, `Cargo.toml` and `src/main.rs`; the
+   node writes them into the workspace folder at deploy, and rewrites a file only when its content
+   changed. The code lives in the flow, so there is no folder to find on the host and nothing to copy
+   back after a redeploy. `pixi.toml`, `pixi.lock` and the workspace metadata file are managed by the
+   node and cannot be replaced this way. Deleting the configuration node deletes the workspace folder,
+   which costs the build cache in `target/` and `Cargo.lock`; the sources are still in the flow.
 4. Two `pixi-run` nodes, or one, with `cargo` as the command:
    - `cargo` with fixed arguments `run,--release` compiles when the sources changed and runs the
      binary otherwise. On this container that is about 36 ms per message once built, and about 0.4 s
@@ -128,11 +130,13 @@ A Rust workspace, end to end:
    - `cargo` with `build,--release` once at deploy, then the built binary
      (`./target/release/my_crate`) as the command, is about 24 ms per message.
 
+The program reads the payload as its first argument (`std::env::args()`).
+
 Payload handling is the same as for any command: the payload becomes arguments (an object becomes a
 single JSON string) and stdout becomes `msg.payload`. A failing command is a catchable error, and its
-message carries the end of the tool's stderr — so a missing crate reads
-`Command failed with exit code 101: error: could not find 'Cargo.toml' in ...`, which is cargo
-telling you step 3 has not been done. `msg.error.stderr` holds the whole output.
+message carries the end of the tool's stderr — so an empty **Project files** list reads
+`Command failed with exit code 101: error: could not find 'Cargo.toml' in ...`, which is cargo telling
+you it has nothing to compile. `msg.error.stderr` holds the whole output.
 
 One workspace can serve both languages: list `python` and `rust` in the same manifest, keep the
 worker active, and use `python-function` for Python and `pixi-run` for the compiled program. Since

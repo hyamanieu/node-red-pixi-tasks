@@ -283,6 +283,12 @@ there, but they *may* — do not hide it from anyone who looks.
   with no worker at all, and only `pixi-run` nodes can use it (an environment with no Python in it,
   e.g. Rust);
   on `close(removed, done)` with `removed=true` it deletes the workspace folder it owns.
+- `nodes/pixi-workspace.js` also carries the environment's **project files** (`config.files`, an
+  array of `{path, content}`) and writes them into the workspace folder at deploy through
+  `ProjectManager.writeWorkspaceFiles`, so the program a workspace runs lives in the flow rather than
+  in a folder an operator has to find. Content that did not change is not rewritten (mtime stability
+  keeps builds incremental); paths are resolved inside the folder only, and `pixi.toml`, `pixi.lock`
+  and the metadata file are refused. Do not reintroduce a flow that leaves the program on disk only.
 - `lib/worker.js` spawns and supervises the pixi worker process; `lib/protocol.js` is the
   JSON-lines framing. `lib/pixi.js` resolves the pixi executable once for its three callers:
   `PIXI_HOME` when set, then `~/.pixi/bin/pixi` (where the `preinstall` bootstrap puts it), then

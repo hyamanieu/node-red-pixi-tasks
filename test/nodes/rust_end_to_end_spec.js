@@ -85,18 +85,10 @@ describe('Rust environment through pixi-run (NRPYRUN_TEST_RUST=1)', function() {
         }
     });
 
-    // The workspace folder is named after the config node's name, so the crate
-    // can be in place before the node installs the environment into it
-    function seedCrate() {
+    // The program comes from the node itself: nothing is placed on disk before
+    // the deploy, which is the property this spec exists to protect
+    it('installs the environment, spawns no worker, and runs the program the node carries', async function() {
         const dir = path.join(rootDir, 'rust-env');
-        fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
-        fs.writeFileSync(path.join(dir, 'Cargo.toml'), CARGO_TOML);
-        fs.writeFileSync(path.join(dir, 'src', 'main.rs'), MAIN_RS);
-        return dir;
-    }
-
-    it('installs the environment, spawns no worker, and runs the compiled program', async function() {
-        const dir = seedCrate();
 
         const flow = [
             {
@@ -108,7 +100,11 @@ describe('Rust environment through pixi-run (NRPYRUN_TEST_RUST=1)', function() {
                 dependencies: 'rust',
                 environment: 'default',
                 startupTimeout: 300000,
-                workerMode: 'deactivated'
+                workerMode: 'deactivated',
+                files: [
+                    { path: 'Cargo.toml', content: CARGO_TOML },
+                    { path: 'src/main.rs', content: MAIN_RS }
+                ]
             },
             {
                 id: 'run-rust',
@@ -138,6 +134,9 @@ describe('Rust environment through pixi-run (NRPYRUN_TEST_RUST=1)', function() {
         // no Python in this environment, so no worker process may exist
         expect(workspaceNode.getWorkerManager()).to.be.null;
         expect(fs.readFileSync(path.join(dir, 'pixi.toml'), 'utf8')).to.contain('rust = "*"');
+        // the node wrote its project files into the workspace
+        expect(fs.readFileSync(path.join(dir, 'Cargo.toml'), 'utf8')).to.equal(CARGO_TOML);
+        expect(fs.readFileSync(path.join(dir, 'src', 'main.rs'), 'utf8')).to.equal(MAIN_RS);
 
         const out = await new Promise((resolve, reject) => {
             const timer = setTimeout(() => reject(new Error('timed out waiting for the run node output')), 300000);
