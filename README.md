@@ -1,7 +1,7 @@
-# node-red-python-tasks
+# node-red-pixi-tasks
 
 [![CI](https://github.com/hyamanieu/node-red-python-tasks/actions/workflows/ci.yml/badge.svg)](https://github.com/hyamanieu/node-red-python-tasks/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@hyamanieu/node-red-python-tasks.svg)](https://www.npmjs.com/package/@hyamanieu/node-red-python-tasks)
+[![npm](https://img.shields.io/npm/v/@hyamanieu/node-red-pixi-tasks.svg)](https://www.npmjs.com/package/@hyamanieu/node-red-pixi-tasks)
 [![Node-RED](https://img.shields.io/badge/Node--RED-4%20to%205-red.svg)](#compatibility)
 [![Node.js](https://img.shields.io/badge/Node.js-20%20to%2024-green.svg)](#compatibility)
 [![Python](https://img.shields.io/badge/Python-3.12%20to%203.15-blue.svg)](#compatibility)
@@ -67,26 +67,72 @@ line and parsing stdout by hand.
 
 ## Three nodes
 
-- `python-workspace` (configuration node): describes a Python environment, meaning which packages it
-  needs and where it runs. Owned once, referenced by many nodes. Its dependencies can be listed one
-  per line, or the environment can be defined by writing its complete manifest (`pixi.toml`) for
-  cases the list cannot express, such as extra channels, several platforms or optional features.
-- `python-function`: references a `python-workspace` and stores a Python function body as text, authored
+- `pixi-workspace` (configuration node): describes an environment, meaning which packages it needs,
+  and builds it as a pixi workspace. Owned once, referenced by many nodes. Its dependencies can be
+  listed one per line, or the environment can be defined by writing its complete manifest
+  (`pixi.toml`) for cases the list cannot express, such as extra channels, several platforms or
+  optional features.
+- `python-function`: references a `pixi-workspace` and stores a Python function body as text, authored
   in the edit dialog (like Node-RED's core function node, but Python). You can also list modules to
-  pre-import, so the function body can use them without import statements.
-- `python-run`: references a `python-workspace` and stores a command name (and optionally fixed arguments),
-  resolved on the environment's PATH. The command is executed via `pixi run` inside the `python-workspace`.
-  This covers CLI tools with no Python API and packages too large to write inline.
+  pre-import, so the function body can use them without import statements. This node needs the
+  workspace's Python worker.
+- `pixi-run`: references a `pixi-workspace` and stores a command name (and optionally fixed
+  arguments), resolved on the environment's PATH. The command is executed via `pixi run` inside the
+  workspace, and needs no worker at all. This covers CLI tools with no Python API, packages too large
+  to write inline, and compiled languages.
 
-Calls run in parallel when the environment can support it: the `python-workspace` node chooses a
-**worker mode** (`auto`, `threads`, `processes` or `sequential`), and `auto` uses process
-parallelism on a regular Python build and thread parallelism on a no-GIL one. Responses are matched
-to their request, so parallel calls may reach the node out of order. The node's help tab explains
-the trade-offs.
+Calls run in parallel when the environment can support it: the `pixi-workspace` node chooses a
+**worker mode** (`auto`, `threads`, `processes`, `sequential` or `deactivated`), and `auto` uses
+process parallelism on a regular Python build and thread parallelism on a no-GIL one. Responses are
+matched to their request, so parallel calls may reach the node out of order. The node's help tab
+explains the trade-offs.
 
 Reusable logic is installed as a dependency (PyPI, conda-forge, git URL, or a private index), then
 referenced either by importing it in a `python-function` body, or by calling its CLI entry point with
-`python-run`. Hand-placing files directly on the Node-RED host is not supported and is out of scope.
+`pixi-run`. Hand-placing files directly on the Node-RED host is not supported and is out of scope.
+
+## Rust, and other compiled languages
+
+Python is what this package is for: the worker, the parallel modes and the editor are built around
+it. The environment is a general [pixi](https://pixi.sh) environment, though, so a compiled language
+is not blocked — it just does not get a worker.
+
+A Rust workspace, end to end:
+
+1. `pixi-workspace`, **Define the environment by** → *writing the manifest*, with `rust` in the
+   dependencies:
+
+   ```toml
+   [workspace]
+   name = "rust-env"
+   channels = ["conda-forge"]
+   platforms = ["linux-64"]
+
+   [dependencies]
+   rust = "*"
+   ```
+
+2. **Worker mode** → `deactivated`. There is no Python interpreter in this environment, so no worker
+   is started and the workspace stays usable by `pixi-run` instead of failing to start.
+3. Put the crate in the workspace folder (the path is in the node's log at deploy, under
+   `~/.node-red-pixi/workspaces/<name>`). Cargo dependencies belong in its `Cargo.toml`.
+4. Two `pixi-run` nodes, or one, with `cargo` as the command:
+   - `cargo` with fixed arguments `run,--release` compiles when the sources changed and runs the
+     binary otherwise. On this container that is about 36 ms per message once built, and about 0.4 s
+     after an edit. Simplest, and it cannot run a stale binary.
+   - `cargo` with `build,--release` once at deploy, then the built binary
+     (`./target/release/my_crate`) as the command, is about 24 ms per message.
+
+Payload handling is the same as for any command: the payload becomes arguments (an object becomes a
+single JSON string) and stdout becomes `msg.payload`.
+
+One workspace can serve both languages: list `python` and `rust` in the same manifest, keep the
+worker active, and use `python-function` for Python and `pixi-run` for the compiled program. Since
+the environment is reproducible and locked, moving it to a container or a remote machine later is a
+configuration change, not a rewrite of the flow.
+
+A Rust environment is large — about 1.6 GB in `.pixi` for the toolchain, against 80–180 MB for a
+typical Python one — and the first build needs network access to crates.io.
 
 ## How it works under the hood
 
@@ -134,7 +180,7 @@ already meet your needs, use them: they are older and have seen far more use tha
 
 ```bash
 cd ~/.node-red
-npm install @hyamanieu/node-red-python-tasks
+npm install @hyamanieu/node-red-pixi-tasks
 ```
 
 Restart Node-RED: the three nodes appear in the palette under the `python` category.
@@ -195,7 +241,7 @@ docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks &&
 Both layers run Python on the same interpreter: the pixi environment pinned by
 [`test/pixi.toml`](./test/pixi.toml), **Python 3.14** by default rather than whatever `python3`
 happens to be on `PATH`. That manifest is test-only, since the package never reads it, and the
-environments it manages live under `~/.node-red-python/workspaces`. It also defines `py312` and
+environments it manages live under `~/.node-red-pixi/workspaces`. It also defines `py312` and
 `py315`, which the suite uses to check that the worker behaves the same across versions:
 
 ```bash
@@ -231,9 +277,10 @@ Notes:
 ## Examples
 
 [`examples/`](./examples) holds the flows the tests load: a minimal call, a throughput benchmark and
-a parallel task. End-to-end examples, including a full industrial stack with ingestion, storage and
+a parallel task, plus `rust_task.json`, which wires a Rust environment to `pixi-run` (see the Rust
+section above). End-to-end examples, including a full industrial stack with ingestion, storage and
 dashboards, live in a separate repository so this one stays focused on the nodes:
-`node-red-python-tasks-examples`.
+`node-red-pixi-tasks-examples`.
 
 ## Contributing
 

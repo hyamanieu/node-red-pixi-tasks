@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This file guides coding agent to develop a new node-red library  called `node-red-python-tasks` as described in ./README.md.
+This file guides coding agent to develop a new node-red library  called `node-red-pixi-tasks` as described in ./README.md.
 
 ## Skills to develop new node-red nodes
 
@@ -72,7 +72,7 @@ docker compose down
 The `compose.yml` file uses a custom Docker image (built from `Dockerfile`) that includes:
 - Node-RED 5
 - pixi v0.81.0 installed at `/usr/src/node-red/.pixi`
-- The `node-red-python-tasks` package installed in development mode
+- The `node-red-pixi-tasks` package installed in development mode
 - The repository mounted as a volume at `/data/node-red-node-red-python-tasks` for live code changes
 
 Changes to files in `nodes/`, `lib/`, or `python/` will be visible in the container immediately.
@@ -131,8 +131,8 @@ Container facts (from `Dockerfile`, `entrypoint.sh`, `compose.yml`):
 - pixi is at `/usr/src/node-red/.pixi/bin/pixi` (`PIXI_HOME`), already on PATH; version v0.81.0.
 - Node-RED's own source is readable at `/usr/src/node-red/node_modules/@node-red/...` — grep it
   to answer runtime questions instead of guessing (see the facts below, already verified there).
-- Managed workspaces live in `/data/.node-red-python/workspaces`
-  (`~/.node-red-python/workspaces`; override with `NODE_RED_PYTHON_ENV_DIR`).
+- Managed workspaces live in `/data/.node-red-pixi/workspaces`
+  (`~/.node-red-pixi/workspaces`; override with `NODE_RED_PIXI_ENV_DIR`).
 
 ## Code style
 
@@ -149,7 +149,7 @@ Container facts (from `Dockerfile`, `entrypoint.sh`, `compose.yml`):
   documented, and works end to end — this is Node-RED's own packaging guidance,
   not a project-specific rule.
 - Package name: scoped, per Node-RED's post-2022 naming rules
-  (e.g. `@scope/node-red-python-run`), not the older unscoped
+  (e.g. `@scope/node-red-pixi-run`), not the older unscoped
   `node-red-*` pattern.
 - Importable example flows live in an `examples/` directory at the package
   **root** (Node-RED requires this location), one JSON file per flow.
@@ -181,9 +181,9 @@ Sources: `@node-red/registry/lib/util.js`, `@node-red/runtime/lib/index.js`,
   deploy and keeps a `.flows.json.backup`.
 - **Editor visibility:** the editor reads the in-memory flow config via `GET /flows`; changes
   made to the flows file on disk appear after a process restart.
-- **Config nodes are constructed before flow nodes**, and a `python-workspace` node stays in
+- **Config nodes are constructed before flow nodes**, and a `pixi-workspace` node stays in
   `initializing` until its async pixi setup resolves — execution nodes (`python-function`,
-  `python-run`) must wait for the workspace's worker instead of erroring immediately.
+  `pixi-run`) must wait for the workspace's worker instead of erroring immediately.
 - **The `close` event tells deletion from redeploy**: a close callback that declares two
   parameters is called as `function(removed, done)` (`nodes/Node.js` `close(removed)`);
   `removed` is true only when the user deleted the node, false on redeploy/shutdown. Use it to
@@ -198,10 +198,10 @@ Sources: `@node-red/registry/lib/util.js`, `@node-red/runtime/lib/index.js`,
   pixi as `--manifest-path` and fails with `unable to canonicalize 'python'`. The worker is
   spawned as `pixi run -e <env> python -m nrpyrun_worker` (python's own `-m` comes after the
   executable). `lib/worker.js buildWorkerArgs()` builds this argv and is pinned by a test.
-- `python-run` uses `pixi run -e <env> -x <command> [args...]` so the command is executed
+- `pixi-run` uses `pixi run -e <env> -x <command> [args...]` so the command is executed
   directly, not resolved as a pixi task.
 - To check a workspace manually:
-  `docker compose exec node-red bash -c 'cd /data/.node-red-python/workspaces/<name> && PYTHONPATH=/data/node-red-node-red-python-tasks/python pixi run -e default python -m nrpyrun_worker'`
+  `docker compose exec node-red bash -c 'cd /data/.node-red-pixi/workspaces/<name> && PYTHONPATH=/data/node-red-node-red-python-tasks/python pixi run -e default python -m nrpyrun_worker'`
   should print `{"op": "ready", "protocol": 1, "python": "..."}`.
 
 ## What this project is
@@ -229,15 +229,21 @@ The user-facing value proposition is "Python in your flows, anywhere, without a 
 environment manager (pixi) is an implementation detail: end users must not *need* to know it is
 there, but they *may* — do not hide it from anyone who looks.
 
-- Naming and UI strings — node type names, palette labels, editor help, status text, error
-  messages — say "Python workspace" / "Python environment", never "pixi-*" (that is why the config
-  node is `python-workspace`, not `pixi-workspace`). A field whose value is literally a path to a
-  `pixi.toml` may name the file.
-- Documentation prose (README, docs) may name pixi wherever it aids understanding — e.g. the
-  "how it works" section and installation prerequisites. Do not scrub the word out of explanatory
-  text; the requirement is only that it is never load-bearing for using the package.
+- The package and the environment-facing nodes are named after pixi (`@hyamanieu/node-red-pixi-tasks`,
+  `pixi-workspace`, `pixi-run`), because the abstraction being sold is the *environment*, not the
+  language. `python-function` keeps its name: it is the node that is about Python, and the worker,
+  its parallel modes and the editor exist for Python only.
+- Python stays the focus. Do not grow a second language into the function node, the worker or the
+  protocol. A non-Python environment is supported through the manifest plus **worker mode**
+  `deactivated`, and runs through `pixi-run` like any other CLI: no worker, no function node, no new
+  protocol.
+- A field whose value is literally a path to a `pixi.toml` may name the file. Documentation prose
+  (README, docs) may name pixi wherever it aids understanding — e.g. the "how it works" section and
+  installation prerequisites. Do not scrub the word out of explanatory text; the requirement is only
+  that it is never load-bearing for using the package.
 - Code, comments, internal identifiers and `docs/agent/` may name pixi freely.
-- A user who has never heard of pixi must still be able to reach a working flow.
+- A user who has never heard of pixi must still be able to reach a working Python flow: the Pixi
+  name must never be the reason they cannot.
 
 ## Conventions
 
@@ -257,7 +263,7 @@ there, but they *may* — do not hide it from anyone who looks.
 ## Package internals map
 
 - `lib/project-manager.js` owns everything about on-disk workspaces: pixi root dir
-  (`NODE_RED_PYTHON_ENV_DIR` or `~/.node-red-python/workspaces`), the pixi CLI wrapper
+  (`NODE_RED_PIXI_ENV_DIR` or `~/.node-red-pixi/workspaces`), the pixi CLI wrapper
   (`runPixi`), workspace folder naming (`getWorkspaceName(name, deps)` — sanitized user-given
   name, dependency-hash fallback), creation/update (`createProject`), per-workspace metadata
   (`.node-red-workspace.json` via `saveWorkspaceMeta`/`readWorkspaceMeta`), discovery
@@ -270,20 +276,24 @@ there, but they *may* — do not hide it from anyone who looks.
   delete nodes). Deletion works the other way at runtime: deleting the config node
   (`close(removed=true)`) deletes its folder via `isWorkspaceOwner` + `cleanupProject`, so it
   is not resurrected on the next start.
-- `nodes/python-workspace.js` is the config node: at module load it calls
+- `nodes/pixi-workspace.js` is the config node: at module load it calls
   `ProjectManager.reconcileFlowsFile(RED.settings)` (guarded, never throws); on deploy it calls
-  `createProject(this.name, deps)` then `saveWorkspaceMeta(...)`, then starts one `WorkerManager`;
+  `createProject(this.name, deps)` then `saveWorkspaceMeta(...)`, then starts one `WorkerManager`
+  unless `workerMode === 'deactivated'`: then the environment is installed, the node goes `ready`
+  with no worker at all, and only `pixi-run` nodes can use it (an environment with no Python in it,
+  e.g. Rust);
   on `close(removed, done)` with `removed=true` it deletes the workspace folder it owns.
 - `lib/worker.js` spawns and supervises the pixi worker process; `lib/protocol.js` is the
   JSON-lines framing. `lib/pixi.js` resolves the pixi executable once for its three callers:
   `PIXI_HOME` when set, then `~/.pixi/bin/pixi` (where the `preinstall` bootstrap puts it), then
-  bare `pixi` for a host that installed it on `PATH`. `nodes/python-function.js` and
-  `nodes/python-run.js` are the execution nodes and only talk to the workspace's `WorkerManager`.
-- Tests: `test/lib/*_spec.js` (set `NODE_RED_PYTHON_ENV_DIR` to a fresh tmp dir per test),
+  bare `pixi` for a host that installed it on `PATH`. `nodes/python-function.js` talks to the
+  workspace's `WorkerManager`; `nodes/pixi-run.js` never does — it spawns
+  `pixi run -e <env> -x <command> [args]` per message and works whether or not a worker runs.
+- Tests: `test/lib/*_spec.js` (set `NODE_RED_PIXI_ENV_DIR` to a fresh tmp dir per test),
   `test/nodes/*_spec.js`. `test/helpers/python-interpreter.js` is the only place that decides how
   the tests run Python (pixi environments from `test/pixi.toml`); that manifest is
   test-only and unrelated to the per-workspace manifests the package generates under
-  `~/.node-red-python/workspaces`.
+  `~/.node-red-pixi/workspaces`.
 
 ## Test-writing notes
 
@@ -300,7 +310,7 @@ there, but they *may* — do not hide it from anyone who looks.
 - Do not deploy flows through the running container's admin API (`POST /flows`) from an agent:
   it mutates shared runtime state and gets blocked by approval. Verify behaviour via unit tests,
   or by calling `ProjectManager` directly inside the container with a temp
-  `NODE_RED_PYTHON_ENV_DIR`.
+  `NODE_RED_PIXI_ENV_DIR`.
 
 ## Non-negotiables
 
