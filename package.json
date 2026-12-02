@@ -38,7 +38,9 @@
     "nodes": {
       "pixi-workspace": "nodes/pixi-workspace.js",
       "python-function": "nodes/python-function.js",
-      "pixi-run": "nodes/pixi-run.js"
+      "pixi-run": "nodes/pixi-run.js",
+      "pixi-code": "nodes/pixi-code.js",
+      "pixi-source-files": "nodes/pixi-source-files.js"
     }
   },
   "dependencies": {},

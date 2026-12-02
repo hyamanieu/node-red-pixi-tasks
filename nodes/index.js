@@ -14,5 +14,11 @@ module.exports = {
     },
     get pixiRun() {
         return require('./pixi-run');
+    },
+    get pixiCode() {
+        return require('./pixi-code');
+    },
+    get pixiSourceFiles() {
+        return require('./pixi-source-files');
     }
 };

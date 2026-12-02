@@ -1,0 +1,173 @@
+<script type="text/javascript">
+(function() {
+    'use strict';
+
+    // Which languages the editor can highlight, and the mode used for each.
+    // Node-RED's Ace bundle ships modes for JSON, YAML and Python only, so TOML
+    // and Rust fall back to the nearest thing it has rather than asking for a
+    // mode that does not exist (which leaves the editor unusable).
+    const LANGUAGE_MODES = {
+        json: 'ace/mode/json',
+        yaml: 'ace/mode/yaml',
+        python: 'ace/mode/python',
+        toml: 'ace/mode/properties',
+        rust: 'ace/mode/text'
+    };
+
+    function editorMode(language) {
+        return LANGUAGE_MODES[language] || 'ace/mode/text';
+    }
+
+    // The full-screen editor prefixes what it is given with 'ace/mode/'
+    function bareMode(language) {
+        return editorMode(language).slice('ace/mode/'.length);
+    }
+
+    RED.nodes.registerType('pixi-code',{
+        category: 'pixi',
+        color: '#306998',
+        paletteLabel: 'pixi code',
+        defaults: {
+            name: {value: ''},
+            filename: {value: ''},
+            language: {value: 'python'},
+            code: {value: ''}
+        },
+        inputs: 1,
+        outputs: 1,
+        icon: 'font-awesome/fa-file-code-o',
+        label: function() {
+            // The file name is what tells two code files apart in a flow
+            return this.name || this.filename || 'code file';
+        },
+        oneditprepare: function() {
+            const that = this;
+            const stateId = RED.editor.generateViewStateId('node', this, '');
+            const language = function() {
+                return $('#node-input-language').val() || 'python';
+            };
+
+            // The select is filled by the form builder; be explicit about it,
+            // because the editor's mode depends on it
+            $('#node-input-language').val(this.language || 'python');
+
+            const createEditor = function(value) {
+                return RED.editor.createEditor({
+                    id: 'node-input-code-editor',
+                    mode: editorMode(language()),
+                    stateId: stateId,
+                    value: value
+                });
+            };
+
+            this.editor = createEditor($('#node-input-code').val());
+
+            // Changing the language rebuilds the editor: its mode is applied when
+            // it is created, which behaves the same with Ace and with Monaco
+            $('#node-input-language').on('change', function() {
+                const value = that.editor.getValue();
+                that.editor.destroy();
+                that.editor = createEditor(value);
+                that.oneditresize.call(that);
+            });
+
+            RED.popover.tooltip($('#node-code-expand-editor'), RED._('node-red:common.label.expand'));
+            $('#node-code-expand-editor').on('click', function(e) {
+                e.preventDefault();
+                const value = that.editor.getValue();
+                that.editor.saveView();
+                RED.editor.editText({
+                    mode: bareMode(language()),
+                    value: value,
+                    stateId: stateId,
+                    width: 'Infinity',
+                    focus: true,
+                    complete: function(v) {
+                        that.editor.setValue(v, -1);
+                        setTimeout(function() {
+                            that.editor.restoreView();
+                            that.editor.focus();
+                        }, 250);
+                    }
+                });
+            });
+        },
+        oneditsave: function() {
+            $('#node-input-code').val(this.editor.getValue());
+            this.editor.destroy();
+            delete this.editor;
+        },
+        oneditcancel: function() {
+            this.editor.destroy();
+            delete this.editor;
+        },
+        oneditresize: function() {
+            // Give the editor the height left over by the other rows, like the
+            // core template node, so it grows with the dialog
+            const rows = $('#dialog-form>div:not(.node-text-editor-row)');
+            let height = $('#dialog-form').height();
+            for (let i = 0; i < rows.length; i++) {
+                height -= $(rows[i]).outerHeight(true);
+            }
+            const editorRow = $('#dialog-form>div.node-text-editor-row');
+            height -= (parseInt(editorRow.css('marginTop')) + parseInt(editorRow.css('marginBottom')));
+            $('#dialog-form .node-text-editor').css('height', height + 'px');
+            this.editor.resize();
+        }
+    });
+}());
+</script>
+
+<script type="text/html" data-template-name="pixi-code">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-filename"><i class="fa fa-file-o"></i> File name</label>
+        <input type="text" id="node-input-filename" placeholder="main.py">
+        <div class="form-tip">Plain file name this code is meant for, emitted as <code>msg.filename</code>. Leave it blank to keep the name the message already carries.</div>
+    </div>
+    <div class="form-row">
+        <label for="node-input-language"><i class="fa fa-code"></i> Language</label>
+        <select id="node-input-language">
+            <option value="python">Python</option>
+            <option value="rust">Rust</option>
+            <option value="json">JSON</option>
+            <option value="toml">TOML</option>
+            <option value="yaml">YAML</option>
+        </select>
+        <div class="form-tip">Highlights the code below. The text is emitted exactly as written, whatever this says.</div>
+    </div>
+    <div class="form-row" style="position: relative; margin-bottom: 0px;">
+        <label for="node-input-code"><i class="fa fa-file-code-o"></i> Code</label>
+        <input type="hidden" id="node-input-code" autofocus="autofocus">
+        <div style="position: absolute; right: 0; display: inline-block; text-align: right;">
+            <button type="button" id="node-code-expand-editor" class="red-ui-button red-ui-button-small"><i class="fa fa-expand"></i></button>
+        </div>
+        <div class="form-tip" style="margin-right: 40px;">The content of the file. Nothing is written here: feed it to a source files node to put it in the workspace's <code>src</code> folder.</div>
+    </div>
+    <div class="form-row node-text-editor-row">
+        <div style="height: 250px; min-height: 150px;" class="node-text-editor" id="node-input-code-editor"></div>
+    </div>
+</script>
+
+<script type="text/html" data-help-name="pixi-code">
+    <p>Holds one file's name and content, and emits them as a message. It writes nothing to disk: a <b>pixi source files</b> node turns the message into a file in the selected workspace.</p>
+    <h3>Inputs</h3>
+    <dl class="message-properties">
+        <dt>filename <span class="property-type">string</span></dt>
+        <dd>Optional: kept when the node's own <b>File name</b> field is blank.</dd>
+    </dl>
+    <h3>Outputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">string</span></dt>
+        <dd>The code exactly as written in the editor, with no substitution of any kind.</dd>
+        <dt>filename <span class="property-type">string</span></dt>
+        <dd>The node's <b>File name</b> field, when it is filled in. Every other <code>msg</code> property is preserved.</dd>
+    </dl>
+    <h3>Details</h3>
+    <p><b>File name</b> is a plain name such as <code>main.py</code> or <code>utils.rs</code>, not a path: the source files node puts it in the workspace's <code>src</code> folder, which is meant for a handful of files, not a package tree. A name containing a directory is refused there.</p>
+    <p><b>Language</b> only selects the editor's highlighting. JSON, YAML and Python are highlighted out of the box; TOML is shown with the INI-like mode and Rust as plain text, because the Ace bundle Node-RED ships has neither a TOML nor a Rust mode.</p>
+    <p><b>Writing the code:</b> chain one or more of these into a <b>pixi source files</b> node, which selects the workspace and writes each message's content into <code>src</code>. Two of them, <code>main.rs</code> and <code>utils.rs</code>, are all a Rust crate's sources need.</p>
+</script>
