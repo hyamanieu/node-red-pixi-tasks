@@ -34,7 +34,7 @@ Today the answer is an `exec` node running `python script.py`. This package repl
 something you can put in production:
 
 ```
-[ MQTT in ] → [ python-function: detect_anomaly ] → [ switch ] → [ alert ]
+[ MQTT in ] → [ python function: detect_anomaly ] → [ switch ] → [ alert ]
 ```
 
 You write a normal Python function. The node calls it. The return value comes out of the node.
@@ -65,33 +65,42 @@ changes.
 Arguments and return values are converted at the boundary, so you are not serialising to a command
 line and parsing stdout by hand.
 
-## Three nodes
+## Five nodes
 
-- `pixi-workspace` (configuration node): describes an environment, meaning which packages it needs,
+- **pixi workspace** (configuration node): describes an environment, meaning which packages it needs,
   and builds it as a pixi workspace. Owned once, referenced by many nodes. Its dependencies can be
   listed one per line, or the environment can be defined by writing its complete manifest
   (`pixi.toml`) for cases the list cannot express, such as extra channels, several platforms or
-  optional features. It also carries the environment's **project files** — the program it runs, as
-  path/content pairs written into the workspace at deploy — which is how a compiled language lives in
-  the flow rather than in a folder on the host.
-- `python-function`: references a `pixi-workspace` and stores a Python function body as text, authored
-  in the edit dialog (like Node-RED's core function node, but Python). You can also list modules to
-  pre-import, so the function body can use them without import statements. This node needs the
-  workspace's Python worker.
-- `pixi-run`: references a `pixi-workspace` and stores a command name (and optionally fixed
+  optional features.
+- **python function**: references a **pixi workspace** and stores a Python function body as text,
+  authored in the edit dialog (like Node-RED's core function node, but Python). You can also list
+  modules to pre-import, so the function body can use them without import statements. This node needs
+  the workspace's Python worker.
+- **pixi run**: references a **pixi workspace** and stores a command name (and optionally fixed
   arguments), resolved on the environment's PATH. The command is executed via `pixi run` inside the
   workspace, and needs no worker at all. This covers CLI tools with no Python API, packages too large
   to write inline, and compiled languages.
+- **pixi code**: holds one file's name and content, and emits them as `msg.filename` and
+  `msg.payload`. It writes nothing itself. The editor highlights JSON, YAML and Python; TOML and Rust
+  are shown in the nearest mode the bundled editor has, since it ships neither.
+- **pixi source files**: references a **pixi workspace** and writes the files a message describes
+  into that workspace's `src` folder, one plain file name each — a string payload with
+  `msg.filename`, or an array of `{ filename, payload }`. An empty payload deletes that file. Its
+  output reports what `src` holds afterwards: every file's name, creation and modification time, and
+  whether this message created it, modified it or left it alone, plus the names it deleted. Needs no
+  worker either.
 
-Calls run in parallel when the environment can support it: the `pixi-workspace` node chooses a
+Calls run in parallel when the environment can support it: the **pixi workspace** node chooses a
 **worker mode** (`auto`, `threads`, `processes`, `sequential` or `deactivated`), and `auto` uses
 process parallelism on a regular Python build and thread parallelism on a no-GIL one. Responses are
 matched to their request, so parallel calls may reach the node out of order. The node's help tab
 explains the trade-offs.
 
 Reusable logic is installed as a dependency (PyPI, conda-forge, git URL, or a private index), then
-referenced either by importing it in a `python-function` body, or by calling its CLI entry point with
-`pixi-run`. Hand-placing files directly on the Node-RED host is not supported and is out of scope.
+referenced either by importing it in a **python function** body, or by calling its CLI entry point
+with **pixi run**. Sources you keep in the flow are written into the workspace's `src` folder by
+**pixi source files**, and reached from there by name. Putting files elsewhere on the Node-RED host
+by hand is not supported and is out of scope.
 
 ## Rust, and other compiled languages
 
@@ -99,9 +108,10 @@ Python is what this package is for: the worker, the parallel modes and the edito
 it. The environment is a general [pixi](https://pixi.sh) environment, though, so a compiled language
 is not blocked — it just does not get a worker.
 
-A Rust workspace, end to end:
+A Rust workspace, end to end — this is the [pixi Rust
+tutorial](https://pixi.prefix.dev/latest/tutorials/rust/) with one node per command:
 
-1. `pixi-workspace`, **Define the environment by** → *writing the manifest*, with `rust` in the
+1. **pixi workspace**, **Define the environment by** → *writing the manifest*, with `rust` in the
    dependencies:
 
    ```toml
@@ -115,36 +125,75 @@ A Rust workspace, end to end:
    ```
 
 2. **Worker mode** → `deactivated`. There is no Python interpreter in this environment, so no worker
-   is started and the workspace stays usable by `pixi-run` instead of failing to start.
-3. Write the program in the same node, under **Project files**: each row is a path relative to the
-   workspace folder and its content. A Rust program is two rows, `Cargo.toml` and `src/main.rs`; the
-   node writes them into the workspace folder at deploy, and rewrites a file only when its content
-   changed. The code lives in the flow, so there is no folder to find on the host and nothing to copy
-   back after a redeploy. `pixi.toml`, `pixi.lock` and the workspace metadata file are managed by the
-   node and cannot be replaced this way. Deleting the configuration node deletes the workspace folder,
-   which costs the build cache in `target/` and `Cargo.lock`; the sources are still in the flow.
-4. Two `pixi-run` nodes, or one, with `cargo` as the command:
-   - `cargo` with fixed arguments `run,--release` compiles when the sources changed and runs the
-     binary otherwise. On this container that is about 36 ms per message once built, and about 0.4 s
-     after an edit. Simplest, and it cannot run a stale binary.
-   - `cargo` with `build,--release` once at deploy, then the built binary
-     (`./target/release/my_crate`) as the command, is about 24 ms per message.
+   is started and the workspace stays usable by **pixi run** instead of failing to start.
+3. **pixi run**, command `cargo`, fixed arguments `init`. That is the tutorial's
+   `pixi run cargo init`: cargo creates `Cargo.toml` and a hello-world `src/main.rs` inside the
+   workspace folder, so you do not write a manifest for the crate by hand. Cargo refuses a folder
+   that already holds a crate, so this node is for a fresh workspace — click it once.
+4. **pixi code** → **pixi source files**, twice: once for `main.rs`, once for `utils.rs`. Each
+   **pixi code** node holds one file's text and name in the flow, and the **pixi source files** node
+   writes it into the workspace's `src` folder, replacing the generated `main.rs` and adding the
+   module next to it. A file whose text did not change is not rewritten, so the build stays
+   incremental.
+5. **pixi run**, command `cargo`, fixed argument `build`, then **pixi run** with `run`. `cargo run`
+   compiles first when a source changed, so a single node with the argument `run` is enough if you
+   would rather have fewer parts; a separate `build` at deploy keeps the first message fast — about
+   36 ms per message once built, against about 0.4 s after an edit, on this container.
+
+`examples/rust_task.json` wires exactly that flow: three injects, one per step, so you can click
+`cargo init` once, write the sources, and then run the program on a timer.
 
 The program reads the payload as its first argument (`std::env::args()`).
 
 Payload handling is the same as for any command: the payload becomes arguments (an object becomes a
-single JSON string) and stdout becomes `msg.payload`. A failing command is a catchable error, and its
-message carries the end of the tool's stderr — so an empty **Project files** list reads
-`Command failed with exit code 101: error: could not find 'Cargo.toml' in ...`, which is cargo telling
-you it has nothing to compile. `msg.error.stderr` holds the whole output.
+single JSON string) and stdout becomes `msg.payload`. Two consequences worth knowing. An inject that
+only triggers a command carries no payload at all, because a timestamp would arrive as an argument to
+cargo. And a **pixi run** node that follows **pixi source files** sets **Payload** to *Ignore*: what
+that node reports is a folder listing, not an argument for the compiler. A failing command is a
+catchable error, and its message carries the end of the tool's stderr: running `cargo build` before
+anything was written reads `Command failed with exit code 101: error: could not find 'Cargo.toml' in
+…`, which is cargo telling you it has nothing to compile. `msg.error.stderr` holds the whole output.
 
 One workspace can serve both languages: list `python` and `rust` in the same manifest, keep the
-worker active, and use `python-function` for Python and `pixi-run` for the compiled program. Since
-the environment is reproducible and locked, moving it to a container or a remote machine later is a
-configuration change, not a rewrite of the flow.
+worker active, and use **python function** for Python and **pixi run** for the compiled program.
+Since the environment is reproducible and locked, moving it to a container or a remote machine later
+is a configuration change, not a rewrite of the flow.
 
 A Rust environment is large — about 1.6 GB in `.pixi` for the toolchain, against 80–180 MB for a
 typical Python one — and the first build needs network access to crates.io.
+
+## Sources kept in the flow
+
+A pair of small nodes keeps a handful of files in the flow rather than in a folder on the host, which
+is what makes a compiled language practical in Node-RED and is just as useful for Python.
+
+**pixi code** holds one file — its plain name, and its text — and emits them as `msg.filename` and
+`msg.payload`. **pixi source files** names a workspace and writes whatever arrives into that
+workspace's `src` folder: a string or Buffer payload with `msg.filename`, or an array of
+`{ filename, payload }` entries, one file each. A content that is already there is not rewritten, so a
+compiler behind it does not rebuild for nothing, and an empty payload deletes the file — that is how a
+flow drops a source it used to write. Its output is the report of the folder afterwards:
+
+```json
+{
+  "files": [
+    { "filename": "main.rs", "created": "2026-01-14T09:12:03.114Z", "modified": "2026-01-14T09:12:03.114Z", "status": "created" }
+  ],
+  "workspace": "rust-env",
+  "deleted": []
+}
+```
+
+`status` is `created`, `modified` or `unchanged`; a file this message did not touch is `unchanged`.
+`created` is the file's birth time, which not every filesystem records — it is `null` there rather
+than a wrong date.
+
+`src` stays flat on purpose. Node-RED is not the place to grow a package tree: it is for a couple of
+files an environment compiles or imports, so a file name containing a directory is refused. From
+there, the files are reached the ordinary way: `cargo build` and `cargo run` for Rust,
+`python src/report.py` through **pixi run** for Python, or `import sys; sys.path.insert(0, "src")` in a
+**python function** body — noting that the worker imports a module once and keeps it, so redeploy
+after editing one.
 
 ## How it works under the hood
 
@@ -289,9 +338,10 @@ Notes:
 ## Examples
 
 [`examples/`](./examples) holds the flows the tests load: a minimal call, a throughput benchmark and
-a parallel task, plus `rust_task.json`, which wires a Rust environment to `pixi-run` (see the Rust
-section above). End-to-end examples, including a full industrial stack with ingestion, storage and
-dashboards, live in a separate repository so this one stays focused on the nodes:
+a parallel task, plus `rust_task.json`, which follows the pixi Rust tutorial command by command, and
+`python_src_files.json`, which keeps two Python modules in the flow and runs them from `src` (see the
+Rust and `src` sections above). End-to-end examples, including a full industrial stack with ingestion,
+storage and dashboards, live in a separate repository so this one stays focused on the nodes:
 `node-red-pixi-tasks-examples`.
 
 ## Contributing

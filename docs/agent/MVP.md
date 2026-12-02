@@ -49,6 +49,11 @@ name it where it helps. Internal identifiers, code comments and this document ma
    real state.
 8. Tests and CI.
 
+Two further nodes carry sources in the flow rather than in a folder on the host: `pixi-code` holds
+one file's name and text and emits them as `msg.filename` and `msg.payload` without touching disk, and
+`pixi-source-files` writes what a message describes into the selected workspace's `src` folder and
+reports what that folder holds. `src` stays flat: plain file names only.
+
 ### Explicitly out of scope
 
 Do not implement, and do not add configuration fields in anticipation of:
@@ -226,7 +231,11 @@ Create this structure. Files marked `(exists)` are already present.
 │   ├── python-function.js      runtime: execution node (function body)
 │   ├── python-function.html    editor: edit dialog and help
 │   ├── pixi-run.js           runtime: execution node (command)
-│   └── pixi-run.html         editor: edit dialog and help
+│   ├── pixi-run.html         editor: edit dialog and help
+│   ├── pixi-code.js          runtime: one file's name + text as a message
+│   ├── pixi-code.html        editor: edit dialog with a highlighted code editor
+│   ├── pixi-source-files.js  runtime: writes messages into the workspace's src/
+│   └── pixi-source-files.html  editor: edit dialog and help
 ├── lib/
 │   ├── worker.js               spawn, supervise, restart the worker process
 │   └── protocol.js             framing, correlation IDs, pending-request table

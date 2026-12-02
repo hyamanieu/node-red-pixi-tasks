@@ -268,7 +268,9 @@ there, but they *may* — do not hide it from anyone who looks.
   name, dependency-hash fallback), creation/update (`createProject`), per-workspace metadata
   (`.node-red-workspace.json` via `saveWorkspaceMeta`/`readWorkspaceMeta`), discovery
   (`listWorkspaces`), manifest dependency recovery (`parseDependenciesFromManifest`), ownership
-  (`isWorkspaceOwner`), removal (`cleanupProject`), and flow-file reconciliation
+  (`isWorkspaceOwner`), removal (`cleanupProject`), the sources kept in a workspace (`src` folder:
+  `resolveSourceFile`, `writeSourceFile`, `deleteSourceFile`, `listSourceFiles` — flat names only,
+  content-unchanged writes skipped), and flow-file reconciliation
   (`reconcileFlows`, `reconcileFlowsFile`, `getFlowsFilePath`).
   Reconciliation is **one-directional: folders → config nodes**. The workspaces on disk are the
   source of truth for which environments exist; every folder gets exactly one config node at
@@ -283,12 +285,16 @@ there, but they *may* — do not hide it from anyone who looks.
   with no worker at all, and only `pixi-run` nodes can use it (an environment with no Python in it,
   e.g. Rust);
   on `close(removed, done)` with `removed=true` it deletes the workspace folder it owns.
-- `nodes/pixi-workspace.js` also carries the environment's **project files** (`config.files`, an
-  array of `{path, content}`) and writes them into the workspace folder at deploy through
-  `ProjectManager.writeWorkspaceFiles`, so the program a workspace runs lives in the flow rather than
-  in a folder an operator has to find. Content that did not change is not rewritten (mtime stability
-  keeps builds incremental); paths are resolved inside the folder only, and `pixi.toml`, `pixi.lock`
-  and the metadata file are refused. Do not reintroduce a flow that leaves the program on disk only.
+- `nodes/pixi-code.js` holds one file's name and text and emits them as `msg.filename` and
+  `msg.payload`; it touches no disk. `nodes/pixi-source-files.js` writes what a message describes
+  into the selected workspace's `src` folder through `ProjectManager.writeSourceFile` /
+  `deleteSourceFile` / `listSourceFiles`, so the sources a workspace compiles or imports live in the
+  flow rather than in a folder an operator has to find. Two payload shapes: a string or Buffer with
+  `msg.filename`, or an array of `{filename, payload}`; an empty payload deletes that file, and every
+  entry is validated before the first write. `src` stays flat — a name containing a directory is
+  refused, because Node-RED is not the place to grow a package tree. Content that did not change is
+  not rewritten (mtime stability keeps builds incremental). Do not reintroduce a flow that leaves the
+  program on disk only.
 - `lib/worker.js` spawns and supervises the pixi worker process; `lib/protocol.js` is the
   JSON-lines framing. `lib/pixi.js` resolves the pixi executable once for its three callers:
   `PIXI_HOME` when set, then `~/.pixi/bin/pixi` (where the `preinstall` bootstrap puts it), then
