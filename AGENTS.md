@@ -182,7 +182,7 @@ Sources: `@node-red/registry/lib/util.js`, `@node-red/runtime/lib/index.js`,
 - **Editor visibility:** the editor reads the in-memory flow config via `GET /flows`; changes
   made to the flows file on disk appear after a process restart.
 - **Config nodes are constructed before flow nodes**, and a `pixi-workspace` node stays in
-  `initializing` until its async pixi setup resolves — execution nodes (`python-function`,
+  `initializing` until its async pixi setup resolves — execution nodes (`pixi-python`,
   `pixi-run`) must wait for the workspace's worker instead of erroring immediately.
 - **The `close` event tells deletion from redeploy**: a close callback that declares two
   parameters is called as `function(removed, done)` (`nodes/Node.js` `close(removed)`);
@@ -234,8 +234,8 @@ design may require understanding the environment manager to get there.
 - The package and all node labels are named after pixi (`@hyamanieu/node-red-pixi-tasks`, **pixi
   workspace**, **pixi python**, **pixi run**, **pixi code**, **pixi source files**), because the
   abstraction being sold is the *environment*, not the language. Palette labels carry no dash and are
-  set with `paletteLabel`; the type ids keep the dashed form (`pixi-workspace`, `python-function`, …)
-  so existing flows do not break. `python-function` is the type that is about Python specifically:
+  set with `paletteLabel`; the type ids keep the dashed form (`pixi-workspace`, `pixi-python`, …)
+  so existing flows do not break. `pixi-python` is the type that is about Python specifically:
   the worker, its parallel modes and the function editor exist for Python only.
 - Python stays the focus. Do not grow a second language into the function node, the worker or the
   protocol. A non-Python environment is supported through the manifest plus **worker mode**
@@ -302,7 +302,7 @@ design may require understanding the environment manager to get there.
 - `lib/worker.js` spawns and supervises the pixi worker process; `lib/protocol.js` is the
   JSON-lines framing. `lib/pixi.js` resolves the pixi executable once for its three callers:
   `PIXI_HOME` when set, then `~/.pixi/bin/pixi` (where the `preinstall` bootstrap puts it), then
-  bare `pixi` for a host that installed it on `PATH`. `nodes/python-function.js` talks to the
+  bare `pixi` for a host that installed it on `PATH`. `nodes/pixi-python.js` talks to the
   workspace's `WorkerManager`; `nodes/pixi-run.js` never does — it spawns
   `pixi run -e <env> -x <command> [args]` per message and works whether or not a worker runs.
 - Tests: `test/lib/*_spec.js` (set `NODE_RED_PIXI_ENV_DIR` to a fresh tmp dir per test),

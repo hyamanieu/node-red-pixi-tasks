@@ -19,7 +19,7 @@
     },
     {
         "id": "func-1",
-        "type": "python-function",
+        "type": "pixi-python",
         "z": "tab-1",
         "name": "Multiply by 2",
         "workspace": "862d3654b058f00f",
@@ -36,7 +36,7 @@
     },
     {
         "id": "func-2",
-        "type": "python-function",
+        "type": "pixi-python",
         "z": "tab-1",
         "name": "Use toolz",
         "workspace": "862d3654b058f00f",

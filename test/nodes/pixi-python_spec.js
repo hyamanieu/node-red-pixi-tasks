@@ -1,11 +1,11 @@
-// Test suite for nodes/python-function.js
+// Test suite for nodes/pixi-python.js
 
 const chai = require('chai');
 const expect = chai.expect;
 
-const functionNodeModule = require('../../nodes/python-function');
+const functionNodeModule = require('../../nodes/pixi-python');
 
-describe('python-function node', function() {
+describe('pixi-python node', function() {
     let constructors;
     let workspaceNode;
     let RED;
@@ -121,7 +121,7 @@ describe('python-function node', function() {
         workspaceNode = null;
         RED = createMockRED();
         functionNodeModule(RED);
-        const node = new constructors['python-function'](makeConfig());
+        const node = new constructors['pixi-python'](makeConfig());
 
         expect(node.nodeStatus).to.equal('error');
         expect(node.errorCount).to.equal(1);
@@ -132,7 +132,7 @@ describe('python-function node', function() {
         workspaceNode.workerMode = 'deactivated';
         workspaceNode.workerStatus = 'ready';
 
-        const node = new constructors['python-function'](makeConfig());
+        const node = new constructors['pixi-python'](makeConfig());
 
         expect(node.nodeStatus).to.equal('error');
         expect(node.errorCount).to.equal(1);
@@ -152,7 +152,7 @@ describe('python-function node', function() {
         const manager = workspaceNode.manager;
         workspaceNode.manager = null;
 
-        const node = new constructors['python-function'](makeConfig());
+        const node = new constructors['pixi-python'](makeConfig());
 
         // no immediate error while the workspace is initializing
         expect(node.nodeStatus).to.not.equal('error');
@@ -176,7 +176,7 @@ describe('python-function node', function() {
         const manager = workspaceNode.manager;
         workspaceNode.manager = null;
 
-        const node = new constructors['python-function'](makeConfig());
+        const node = new constructors['pixi-python'](makeConfig());
 
         // workspace starts, worker manager exists but worker not ready
         workspaceNode.manager = manager;
@@ -207,7 +207,7 @@ describe('python-function node', function() {
             throw importError;
         };
 
-        const node = new constructors['python-function'](makeConfig());
+        const node = new constructors['pixi-python'](makeConfig());
 
         workspaceNode.manager = manager;
         workspaceNode.workerStatus = 'ready';
@@ -242,7 +242,7 @@ describe('python-function node', function() {
         const manager = workspaceNode.manager;
         workspaceNode.manager = null;
 
-        const node = new constructors['python-function'](makeConfig());
+        const node = new constructors['pixi-python'](makeConfig());
 
         workspaceNode.manager = manager;
         workspaceNode.workerStatus = 'starting';

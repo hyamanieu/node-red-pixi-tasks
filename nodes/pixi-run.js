@@ -61,7 +61,7 @@ module.exports = function(RED) {
         // Validate configuration. The workspace config node is constructed
         // before this node but sets up its environment asynchronously, so a
         // not-yet-valid workspace is not an error here: wait for it (like
-        // python-function does) instead of logging an error on every restart.
+        // pixi-python does) instead of logging an error on every restart.
         // Only a missing workspace node or a missing command is an error now;
         // handleInput re-checks the workspace when a message actually arrives.
         if (!this.workspaceNode) {

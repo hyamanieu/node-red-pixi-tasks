@@ -107,7 +107,7 @@ This project follows a simple code of conduct:
 This project makes several deliberate architectural choices:
 
 1. **Pixi as an implementation detail**: Users interact with "Python environments", not directly with pixi
-2. **Persistent worker processes**: python-function nodes share a worker process per environment for low latency
+2. **Persistent worker processes**: pixi-python nodes share a worker process per environment for low latency
 3. **JSON-lines protocol**: Transport-agnostic protocol that can be extended to sockets in Phase 3
 4. **Containerized development**: Ensures reproducible development and testing environments
 

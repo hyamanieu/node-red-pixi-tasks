@@ -1,7 +1,7 @@
 <script type="text/javascript">
 (function() {
     'use strict';
-    RED.nodes.registerType('python-function',{
+    RED.nodes.registerType('pixi-python',{
         category: 'pixi',
         color: '#306998',
         paletteLabel: 'pixi python',
@@ -87,7 +87,7 @@
 }());
 </script>
 
-<script type="text/html" data-template-name="python-function">
+<script type="text/html" data-template-name="pixi-python">
     <div class="form-row">
         <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
         <input type="text" id="node-input-name" placeholder="Name">
@@ -120,7 +120,7 @@
     </div>
 </script>
 
-<script type="text/html" data-help-name="python-function">
+<script type="text/html" data-help-name="pixi-python">
     <p>Executes a Python function for each input message using the workspace's persistent worker process.</p>
     <h3>Inputs</h3>
     <dl class="message-properties">

@@ -55,7 +55,7 @@
     },
     {
         "id": "f843ddf7ec03e8f3",
-        "type": "python-function",
+        "type": "pixi-python",
         "z": "0f6e7beb9ea06ca4",
         "name": "no-GIL 3.14",
         "workspace": "d16a4698337f6af7",
@@ -192,7 +192,7 @@
     },
     {
         "id": "58cc21d4292a5961",
-        "type": "python-function",
+        "type": "pixi-python",
         "z": "0f6e7beb9ea06ca4",
         "name": "GIL 3.13",
         "workspace": "4d257f206ab387f3",
@@ -362,7 +362,7 @@
     },
     {
         "id": "c651b50ff34e8e47",
-        "type": "python-function",
+        "type": "pixi-python",
         "z": "0f6e7beb9ea06ca4",
         "name": "no-GIL 3.14",
         "workspace": "d16a4698337f6af7",
@@ -379,7 +379,7 @@
     },
     {
         "id": "47c7e4a647ac112f",
-        "type": "python-function",
+        "type": "pixi-python",
         "z": "0f6e7beb9ea06ca4",
         "name": "GIL 3.13",
         "workspace": "4d257f206ab387f3",

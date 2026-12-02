@@ -37,7 +37,7 @@
     "version": ">=4.0.0",
     "nodes": {
       "pixi-workspace": "nodes/pixi-workspace.js",
-      "python-function": "nodes/python-function.js",
+      "pixi-python": "nodes/pixi-python.js",
       "pixi-run": "nodes/pixi-run.js",
       "pixi-code": "nodes/pixi-code.js",
       "pixi-source-files": "nodes/pixi-source-files.js"

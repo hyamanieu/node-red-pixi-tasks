@@ -88,7 +88,7 @@
     },
     {
         "id": "8bafa94af61dd648",
-        "type": "python-function",
+        "type": "pixi-python",
         "z": "tab_perf",
         "name": "Use toolz",
         "workspace": "862d3654b058f00f",

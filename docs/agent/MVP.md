@@ -18,7 +18,7 @@ in a flow — not a prototype script.
 ## Terminology rule
 
 User-facing strings name the **environment**, not the language: the environment-facing nodes are
-`pixi-workspace` and `pixi-run`, while `python-function` keeps its name because it is the node that
+`pixi-workspace` and `pixi-run`, while `pixi-python` keeps its name because it is the node that
 really is about Python. The worker, its parallel modes and the function editor exist for Python
 only; a non-Python environment is supported through its manifest plus **worker mode**
 `deactivated`, never through a second language in the function node. Users must not *need* to know
@@ -32,7 +32,7 @@ name it where it helps. Internal identifiers, code comments and this document ma
 1. `pixi-workspace` configuration node — defines a Python environment by listing dependencies with version
    specifications (e.g., `["python=3.9", "numpy=1"]`). The node internally manages a pixi project and
    environment. Users do not need access to the Node-RED hosting machine's filesystem.
-2. `python-function` node — references a `pixi-workspace` and stores a Python function body as text; executed
+2. `pixi-python` node — references a `pixi-workspace` and stores a Python function body as text; executed
    via a persistent worker process per `pixi-workspace` instance using a JSON-lines protocol. The worker is
    a synchronous, single-threaded loop — one request from a given environment is fully processed
    before the next begins. No asyncio, no thread pool, no concurrent execution within one worker.
@@ -41,9 +41,9 @@ name it where it helps. Internal identifiers, code comments and this document ma
    [args...]`, using pixi's `-x`/`--executable` flag so the command is executed directly rather than
    resolved as a pixi.toml task.
 4. A persistent Python worker process per `pixi-workspace` instance, launched via pixi, shared by all
-   `python-function` nodes referencing that environment.
+   `pixi-python` nodes referencing that environment.
 5. A JSON-lines request/response protocol over the worker's stdin/stdout, with correlation IDs.
-6. Error propagation: Python exceptions (`python-function`) and non-zero exit codes (`pixi-run`)
+6. Error propagation: Python exceptions (`pixi-python`) and non-zero exit codes (`pixi-run`)
    produce Node-RED errors catchable by a `catch` node.
 7. Worker supervision: crash detection, restart with exponential backoff, node status reflecting the
    real state.
@@ -101,9 +101,9 @@ Behaviour:
   folder.
 - Users do not need filesystem access to the Node-RED host; everything is managed internally.
 
-### `python-function` (execution node)
+### `pixi-python` (execution node)
 
-Type name: `python-function`. One input, one output.
+Type name: `pixi-python`. One input, one output.
 
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -228,8 +228,8 @@ Create this structure. Files marked `(exists)` are already present.
 ├── nodes/
 │   ├── pixi-workspace.js           runtime: config node, environment + worker lifecycle
 │   ├── pixi-workspace.html         editor: edit dialog and help
-│   ├── python-function.js      runtime: execution node (function body)
-│   ├── python-function.html    editor: edit dialog and help
+│   ├── pixi-python.js      runtime: execution node (function body)
+│   ├── pixi-python.html    editor: edit dialog and help
 │   ├── pixi-run.js           runtime: execution node (command)
 │   ├── pixi-run.html         editor: edit dialog and help
 │   ├── pixi-code.js          runtime: one file's name + text as a message
@@ -245,7 +245,7 @@ Create this structure. Files marked `(exists)` are already present.
 │       └── __main__.py         the worker loop
 ├── test/
 │   ├── pixi-workspace_spec.js
-│   ├── python-function_spec.js
+│   ├── pixi-python_spec.js
 │   └── fixtures/
 │       └── pixi-project/       minimal pixi.toml + a module with test functions
 ├── examples/
@@ -268,10 +268,10 @@ Conventions:
 The task is complete when all of the following hold:
 
 1. `npm install` in a `~/.node-red` directory installs the package and all three nodes appear in the
-   palette under a `python` category (`pixi-workspace`, `python-function`, `pixi-run`).
-2. A flow with `inject → python-function → debug`, configured against the test fixture project,
+   palette under a `python` category (`pixi-workspace`, `pixi-python`, `pixi-run`).
+2. A flow with `inject → pixi-python → debug`, configured against the test fixture project,
    returns the function's result.
-3. The Python worker process is started once: calling `python-function` 1000 times spawns
+3. The Python worker process is started once: calling `pixi-python` 1000 times spawns
    exactly one worker process, verifiable in the logs.
 4. Throughput of at least 200 messages/second for a trivial function on ordinary hardware.
 5. Raising an exception in the Python function triggers a `catch` node, and the error
@@ -281,19 +281,19 @@ The task is complete when all of the following hold:
 8. A `pixi-workspace` with invalid dependency specifications produces a clear error at deploy time, not a
    stack trace at first message.
 9. `npm test` passes; tests use `node-red-node-test-helper` and cover success, exception, timeout,
-   worker restart and malformed-payload paths for both `python-function` and `pixi-run`.
+   worker restart and malformed-payload paths for both `pixi-python` and `pixi-run`.
 10. All `.html` files contain editor help text explaining each field in user-facing terms (see the
     terminology rule).
 11. A nonzero exit status from a `pixi-run` invocation is catchable as a Node-RED error via a
     `catch` node.
-12. A `python-function` that uses `payload` as input and imports a pixi-installed package resolves and executes correctly.
-13. Two messages sent to the same `pixi-workspace` in quick succession via `python-function` are processed
+12. A `pixi-python` that uses `payload` as input and imports a pixi-installed package resolves and executes correctly.
+13. Two messages sent to the same `pixi-workspace` in quick succession via `pixi-python` are processed
     strictly in order, and the second one's latency includes waiting for the first to finish.
 
 ## Working agreement
 
 - Implement in this order: protocol and worker (`python/`, `lib/`) → config node → execution nodes
-  (`python-function`, `pixi-run`) → editor UI → tests. The Python worker can be developed and
+  (`pixi-python`, `pixi-run`) → editor UI → tests. The Python worker can be developed and
   tested standalone first.
 - Commit in logical units with meaningful messages. Do not squash the whole MVP into one commit.
 - When a decision is left to the implementer above, record it in the PR description and, if it

@@ -20,7 +20,7 @@ const childProcess = require('child_process');
 const ProjectManager = require('../../lib/project-manager');
 const WorkerManager = require('../../lib/worker');
 const workspaceNode = require('../../nodes/pixi-workspace');
-const functionNode = require('../../nodes/python-function');
+const functionNode = require('../../nodes/pixi-python');
 const runNode = require('../../nodes/pixi-run');
 const catchNode = require('@node-red/nodes/core/common/25-catch.js');
 
@@ -34,7 +34,7 @@ describe('nodes in a real Node-RED runtime (node-red-node-test-helper)', functio
     function makeFlow() {
         return [
             { id: 'ws1', type: 'pixi-workspace', name: 'Test Env', dependencies: 'python=3.13', environment: 'default', startupTimeout: 5000 },
-            { id: 'f1', type: 'python-function', name: 'double', workspace: 'ws1', functionBody: 'return payload * 2', imports: '', timeout: 5000, wires: [['h1']] },
+            { id: 'f1', type: 'pixi-python', name: 'double', workspace: 'ws1', functionBody: 'return payload * 2', imports: '', timeout: 5000, wires: [['h1']] },
             { id: 'r1', type: 'pixi-run', name: 'run', workspace: 'ws1', command: 'mycmd', args: '', timeout: 5000, wires: [['h3']] },
             { id: 'c1', type: 'catch', wires: [['h2']] },
             { id: 'h1', type: 'helper' },

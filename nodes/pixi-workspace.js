@@ -75,7 +75,7 @@ module.exports = function(RED) {
         // the interpreter (threads on no-GIL builds, processes on GIL builds).
         // 'deactivated' runs no worker at all, for a workspace whose
         // environment has no Python interpreter (a Rust-only environment, for
-        // instance): pixi-run nodes still work, python-function nodes do not.
+        // instance): pixi-run nodes still work, pixi-python nodes do not.
         this.workerMode = ['auto', 'threads', 'processes', 'sequential', 'deactivated'].includes(config.workerMode)
             ? config.workerMode
             : 'auto';

@@ -1,4 +1,4 @@
-// python-function node - execute Python functions
+// pixi-python node - execute Python functions
 // Uses persistent worker process for low-latency execution
 
 const { randomUUID } = require('crypto');
@@ -41,7 +41,7 @@ module.exports = function(RED) {
         // Check if we have a workspace at all; if it exists but is still
         // initializing, wait for its worker instead of failing immediately
         if (!this.workspaceNode) {
-            this.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
+            this.error(RED._('pixi-python.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             this.nodeStatus = 'error';
         } else if (this.workspaceNode.workerMode === 'deactivated') {
             // The workspace deliberately runs no worker (a Rust-only
@@ -49,7 +49,7 @@ module.exports = function(RED) {
             // so every incoming message fails with this error, the same way a
             // failed define does, instead of queueing behind a worker that
             // will never arrive.
-            this.defineError = new Error(RED._('python-function.errors.workerDeactivated', { defaultValue: 'This workspace runs no worker (Worker mode "deactivated"), so it cannot call Python functions' }));
+            this.defineError = new Error(RED._('pixi-python.errors.workerDeactivated', { defaultValue: 'This workspace runs no worker (Worker mode "deactivated"), so it cannot call Python functions' }));
             this.error(this.defineError);
             this.nodeStatus = 'error';
         } else {
@@ -77,7 +77,7 @@ module.exports = function(RED) {
 
         if (!node.workspaceNode) {
             node.nodeStatus = 'error';
-            node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
+            node.error(RED._('pixi-python.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             node.updateStatus();
             return;
         }
@@ -98,13 +98,13 @@ module.exports = function(RED) {
                 node.attachToWorker(workerManager);
             } else if (node.workspaceNode.workerStatus === 'error') {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
+                node.error(RED._('pixi-python.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
             } else if (Date.now() < deadline) {
                 setTimeout(waitForManager, 500);
             } else {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
+                node.error(RED._('pixi-python.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
             }
         };
@@ -183,7 +183,7 @@ module.exports = function(RED) {
                 // this error via node.error(err, msg) instead of being queued
                 node.defineError = err;
                 node.nodeStatus = 'error';
-                node.error(new Error(RED._('python-function.errors.defineFailed', { defaultValue: 'Failed to define function: ' }) + err.message));
+                node.error(new Error(RED._('pixi-python.errors.defineFailed', { defaultValue: 'Failed to define function: ' }) + err.message));
                 node.updateStatus();
             });
     };
@@ -207,7 +207,7 @@ module.exports = function(RED) {
         }
 
         if (!node.workspaceNode) {
-            const err = new Error(RED._('python-function.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
+            const err = new Error(RED._('pixi-python.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             node.error(err, msg);
             node.nodeStatus = 'error';
             node.updateStatus();
@@ -345,6 +345,6 @@ module.exports = function(RED) {
         }
     };
 
-    RED.nodes.registerType("python-function", PythonFunctionNode);
+    RED.nodes.registerType("pixi-python", PythonFunctionNode);
 };
 

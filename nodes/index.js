@@ -9,8 +9,8 @@ module.exports = {
     get pixiWorkspace() {
         return require('./pixi-workspace');
     },
-    get pythonFunction() {
-        return require('./python-function');
+    get pixiPython() {
+        return require('./pixi-python');
     },
     get pixiRun() {
         return require('./pixi-run');

@@ -14,7 +14,7 @@ environment, local execution, and the Phase 2 ergonomics. It is not on npm yet; 
 and Phase 3 all start from it. Nothing from a later phase is in 1.0.0.
 
 The package is named after the environment manager rather than the language, and its nodes are
-`pixi-workspace`, `python-function`, `pixi-run`, `pixi-code` and `pixi-source-files` — **pixi
+`pixi-workspace`, `pixi-python`, `pixi-run`, `pixi-code` and `pixi-source-files` — **pixi
 workspace**, **pixi python**, **pixi run**, **pixi code** and **pixi source files** in the palette.
 The focus does not move: Python is what the project is for, and the worker, its parallel modes and
 the function editor exist for it. The naming says instead that the *environment* is a pixi
@@ -74,7 +74,7 @@ testing, everything (including Node-RED) runs in containers as established in Ph
 - `pixi-workspace` configuration node: define an environment by listing dependencies with version specs
   (e.g., `["python=3.9", "numpy=1"]`), internally create and manage a pixi project, resolve and install
   it, report status in the editor. Users do not need filesystem access to the host.
-- `python-function` node: references an environment and stores a Python function body as text; executed
+- `pixi-python` node: references an environment and stores a Python function body as text; executed
   via a persistent worker process per environment using a JSON-lines protocol for low latency. The
   worker is a synchronous, single-threaded loop: it fully processes one request from a given
   environment before starting the next.
@@ -82,22 +82,22 @@ testing, everything (including Node-RED) runs in containers as established in Ph
   executed as one process per invocation via `pixi run -e <environment> -x <command> [args...]`.
   Payload passed via stdin or argv, result captured from stdout. Non-zero exit status mapped to a
   catchable Node-RED error.
-- Persistent worker process per environment for `python-function`, so start-up and imports are paid once.
-- Structured request/response protocol with correlation IDs for `python-function`.
-- Python exceptions (`python-function`) and non-zero exit codes (`pixi-run`) become Node-RED errors
+- Persistent worker process per environment for `pixi-python`, so start-up and imports are paid once.
+- Structured request/response protocol with correlation IDs for `pixi-python`.
+- Python exceptions (`pixi-python`) and non-zero exit codes (`pixi-run`) become Node-RED errors
   catchable with a `catch` node.
 - Worker supervision: restart on crash, backoff, clear node status.
 - Test suite with `node-red-node-test-helper`, and CI.
 
 Definition of done:
 
-- [x] Install the package into a `~/.node-red` directory; `pixi-workspace`, `python-function` and
+- [x] Install the package into a `~/.node-red` directory; `pixi-workspace`, `pixi-python` and
   `pixi-run` appear in the palette under a `pixi` category
 - [x] Declare dependencies in the node UI; the Python environment is created, resolved and installed
   internally, with status reported in the editor, and no filesystem access to the host is needed
 - [x] Call a function from a flow at a few hundred messages per second:
   `test/nodes/throughput_spec.js` runs `examples/throughput.json` in a real Node-RED runtime
-  (`node-red-node-test-helper`): 1000 messages through `python-function` on a single worker at
+  (`node-red-node-test-helper`): 1000 messages through `pixi-python` on a single worker at
   ~3000 msg/s (threshold: 200 msg/s)
 - [x] Leave it running for a week: the worker is supervised (crash → restart with backoff), Python
   exceptions and non-zero exit codes are catchable with a `catch` node, redeploy leaves no orphaned
@@ -124,7 +124,7 @@ Driven by whatever Phase 1 users complain about first. Two items, in rough prior
       latency and highest throughput for cheap calls, and the only mode where all calls share one
       interpreter's state.
     - `deactivated`: no worker process at all, for a workspace whose environment has no Python
-      interpreter (the Rust escape hatch above). `pixi-run` works in it, `python-function` reports
+      interpreter (the Rust escape hatch above). `pixi-run` works in it, `pixi-python` reports
       an error instead of queueing behind a worker that will never arrive. Covered by
       `test/nodes/pixi-workspace_spec.js`.
 
