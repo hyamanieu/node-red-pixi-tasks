@@ -96,9 +96,11 @@ others run code in it or write files into it.
 The configuration node. It describes an environment, meaning which packages it needs, and builds it
 as a workspace of its own. You own one per environment and reference it from the other nodes.
 
-The environment can be defined two ways. The simple editor takes a list of dependencies, one per
-line, version specifiers allowed (`python-freethreading=3.15`, `numpy`, `pandas>=2.0`). The manifest
-editor takes the complete `pixi.toml`, for what a list cannot express: extra channels, several
+The environment can be defined two ways: 
+- the **simple** editor takes a list of dependencies, one per
+line, version specifiers allowed (`python-freethreading=3.15`, `numpy`, `pandas>=2.0`). 
+- the **manifest
+editor** takes the complete `pixi.toml`, for what a list cannot express: extra channels, several
 platforms, `[feature.*]` sections, tasks, platform-specific dependencies. A manifest needs a
 `[workspace]` table with the channels and platforms to resolve against, and a `[dependencies]` table.
 Opening the manifest editor on an environment that already exists loads the `pixi.toml` that
