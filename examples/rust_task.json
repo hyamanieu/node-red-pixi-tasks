@@ -1,110 +1,291 @@
 [
-    {
-        "id": "tab-rust",
-        "type": "tab",
-        "label": "Rust Task Demo",
-        "disabled": false,
-        "info": "",
-        "env": []
-    },
-    {
-        "id": "comment-rust",
-        "type": "comment",
-        "z": "tab-rust",
-        "name": "Rust through the run node",
-        "info": " - Python is the focus of this package; the environment is a general pixi environment, so a compiled language runs through pixi-run.\n - The 'rust-env' workspace (configuration sidebar) is defined by its pixi.toml (rust = \"*\") with Worker mode 'deactivated': there is no Python interpreter in it, so no worker is started.\n - The program lives in that node: open it and you find its Project files, Cargo.toml and src/main.rs, written into the workspace folder at deploy. Nothing to create on disk.\n - 'cargo run --release' compiles when the sources changed and runs the binary otherwise. Inject a message; stdout becomes msg.payload.\n - Edit src/main.rs in the node, deploy, inject again: it recompiles, in well under a second once the toolchain is installed.",
-        "x": 120,
-        "y": 60,
-        "w": 520,
-        "h": 140,
-        "wires": []
-    },
-    {
-        "id": "rust-inject",
-        "type": "inject",
-        "z": "tab-rust",
-        "name": "Trigger",
-        "props": [
-            {
-                "p": "payload"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 0.1,
-        "topic": "",
-        "payload": "",
-        "payloadType": "date",
-        "x": 130,
-        "y": 250,
-        "wires": [
-            [
-                "rust-run"
-            ]
-        ]
-    },
-    {
-        "id": "rust-run",
-        "type": "pixi-run",
-        "z": "tab-rust",
-        "name": "cargo run --release",
-        "workspace": "d3c1f8a4b7e26910",
-        "command": "cargo",
-        "args": "run,--release",
-        "timeout": 120000,
-        "x": 350,
-        "y": 250,
-        "wires": [
-            [
-                "rust-debug"
-            ]
-        ]
-    },
-    {
-        "id": "rust-debug",
-        "type": "debug",
-        "z": "tab-rust",
-        "name": "Program output",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "payload",
-        "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 600,
-        "y": 250,
-        "wires": []
-    },
-    {
-        "id": "d3c1f8a4b7e26910",
-        "type": "pixi-workspace",
-        "name": "rust-env",
-        "definitionMode": "toml",
-        "dependencies": "rust",
-        "manifest": "[workspace]\nname = \"rust-env\"\nchannels = [\"conda-forge\"]\nplatforms = [\"linux-64\"]\n\n[dependencies]\nrust = \"*\"\n",
-        "environment": "default",
-        "startupTimeout": 120000,
-        "workerMode": "deactivated",
-        "files": [
-            {
-                "path": "Cargo.toml",
-                "content": "[package]\nname = \"rust_demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n"
-            },
-            {
-                "path": "src/main.rs",
-                "content": "fn main() {\n    // the payload arrives as the first argument (a string: an object payload\n    // is passed as one JSON string, a scalar as its string form)\n    let arg = std::env::args().nth(1).unwrap_or_default();\n    println!(\"rust saw: {}\", arg);\n}\n"
-            }
-        ]
-    },
-    {
-        "id": "b7f4e2a9c15d3806",
-        "type": "global-config",
-        "env": [],
-        "modules": {
-            "@hyamanieu/node-red-pixi-tasks": "1.0.0"
-        }
+  {
+    "id": "tab-rust",
+    "type": "tab",
+    "label": "Rust Task Demo",
+    "disabled": false,
+    "info": "",
+    "env": []
+  },
+  {
+    "id": "comment-rust",
+    "type": "comment",
+    "z": "tab-rust",
+    "name": "The pixi Rust tutorial, as a flow",
+    "info": "This is the pixi Rust tutorial (pixi.prefix.dev/latest/tutorials/rust) written as a flow. Python is the focus of this package, but the environment is a general pixi environment, so a compiled language runs through the same nodes.\n\n - The 'rust-env' workspace (configuration sidebar) is defined by its pixi.toml, depends on rust, and has Worker mode 'deactivated': there is no Python interpreter in it, so no worker is started.\n - The three injects are the tutorial's three commands:\n     1. 'cargo init' creates the crate: Cargo.toml and src/main.rs. Click it once, on a workspace that has no crate yet; clicking it twice is an error cargo reports, not a broken flow.\n     2. 'write sources' puts src/main.rs and src/utils.rs into the workspace's src folder with 'pixi code' and 'pixi source files', then runs 'cargo build'. The two code nodes are the sources: nothing has to be created on disk by hand.\n     3. 'cargo run' executes the compiled binary; every 10 s here, or click it.\n - The injects carry no payload: a pixi run node appends msg.payload to the command's arguments, so a timestamp would become an argument to cargo. The 'cargo run' inject sends 'hello' on purpose: it arrives as the program's first argument.\n - The two pixi run nodes that only build or initialise have Payload set to Ignore: the file list the source files node reports is for the debug tab, not an argument to cargo.",
+    "x": 120,
+    "y": 40,
+    "w": 640,
+    "h": 260,
+    "wires": []
+  },
+  {
+    "id": "rust-inject-init",
+    "type": "inject",
+    "z": "tab-rust",
+    "name": "1. cargo init (once)",
+    "props": [],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "str",
+    "x": 150,
+    "y": 360,
+    "wires": [
+      [
+        "rust-run-init"
+      ]
+    ]
+  },
+  {
+    "id": "rust-run-init",
+    "type": "pixi-run",
+    "z": "tab-rust",
+    "name": "pixi run cargo init",
+    "workspace": "d3c1f8a4b7e26910",
+    "command": "cargo",
+    "args": "init",
+    "timeout": 300000,
+    "x": 390,
+    "y": 360,
+    "wires": [
+      [
+        "rust-debug-init"
+      ]
+    ],
+    "payloadMode": "ignore"
+  },
+  {
+    "id": "rust-debug-init",
+    "type": "debug",
+    "z": "tab-rust",
+    "name": "cargo init output",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 640,
+    "y": 360,
+    "wires": []
+  },
+  {
+    "id": "rust-inject-sources",
+    "type": "inject",
+    "z": "tab-rust",
+    "name": "2. write sources and build",
+    "props": [],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "str",
+    "x": 180,
+    "y": 460,
+    "wires": [
+      [
+        "rust-code-main"
+      ]
+    ]
+  },
+  {
+    "id": "rust-code-main",
+    "type": "pixi-code",
+    "z": "tab-rust",
+    "name": "main.rs",
+    "filename": "main.rs",
+    "language": "rust",
+    "code": "mod utils;\n\nfn main() {\n    // the payload arrives as the first argument (a string: an object payload\n    // is passed as one JSON string, a scalar as its string form)\n    let arg = std::env::args().nth(1).unwrap_or_default();\n    println!(\"rust saw: {}\", utils::shout(&arg));\n}\n",
+    "x": 400,
+    "y": 460,
+    "wires": [
+      [
+        "rust-files-main"
+      ]
+    ]
+  },
+  {
+    "id": "rust-files-main",
+    "type": "pixi-source-files",
+    "z": "tab-rust",
+    "name": "src/main.rs",
+    "workspace": "d3c1f8a4b7e26910",
+    "x": 600,
+    "y": 460,
+    "wires": [
+      [
+        "rust-code-utils"
+      ]
+    ]
+  },
+  {
+    "id": "rust-code-utils",
+    "type": "pixi-code",
+    "z": "tab-rust",
+    "name": "utils.rs",
+    "filename": "utils.rs",
+    "language": "rust",
+    "code": "pub fn shout(text: &str) -> String {\n    text.to_uppercase()\n}\n",
+    "x": 800,
+    "y": 460,
+    "wires": [
+      [
+        "rust-files-utils"
+      ]
+    ]
+  },
+  {
+    "id": "rust-files-utils",
+    "type": "pixi-source-files",
+    "z": "tab-rust",
+    "name": "src/utils.rs",
+    "workspace": "d3c1f8a4b7e26910",
+    "x": 1020,
+    "y": 460,
+    "wires": [
+      [
+        "rust-run-build",
+        "rust-debug-sources"
+      ]
+    ]
+  },
+  {
+    "id": "rust-run-build",
+    "type": "pixi-run",
+    "z": "tab-rust",
+    "name": "pixi run cargo build",
+    "workspace": "d3c1f8a4b7e26910",
+    "command": "cargo",
+    "args": "build",
+    "timeout": 300000,
+    "x": 1250,
+    "y": 460,
+    "wires": [
+      [
+        "rust-debug-build"
+      ]
+    ],
+    "payloadMode": "ignore"
+  },
+  {
+    "id": "rust-debug-build",
+    "type": "debug",
+    "z": "tab-rust",
+    "name": "cargo build output",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1490,
+    "y": 460,
+    "wires": []
+  },
+  {
+    "id": "rust-debug-sources",
+    "type": "debug",
+    "z": "tab-rust",
+    "name": "what src/ holds",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1260,
+    "y": 540,
+    "wires": []
+  },
+  {
+    "id": "rust-inject-run",
+    "type": "inject",
+    "z": "tab-rust",
+    "name": "3. cargo run (every 10 s)",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "10",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "hello",
+    "payloadType": "str",
+    "x": 190,
+    "y": 600,
+    "wires": [
+      [
+        "rust-run-run"
+      ]
+    ]
+  },
+  {
+    "id": "rust-run-run",
+    "type": "pixi-run",
+    "z": "tab-rust",
+    "name": "pixi run cargo run",
+    "workspace": "d3c1f8a4b7e26910",
+    "command": "cargo",
+    "args": "run",
+    "timeout": 300000,
+    "x": 420,
+    "y": 600,
+    "wires": [
+      [
+        "rust-debug-run"
+      ]
+    ],
+    "payloadMode": "append"
+  },
+  {
+    "id": "rust-debug-run",
+    "type": "debug",
+    "z": "tab-rust",
+    "name": "program output",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 650,
+    "y": 600,
+    "wires": []
+  },
+  {
+    "id": "d3c1f8a4b7e26910",
+    "type": "pixi-workspace",
+    "name": "rust-env",
+    "definitionMode": "toml",
+    "dependencies": "rust",
+    "manifest": "[workspace]\nname = \"rust-env\"\nchannels = [\"conda-forge\"]\nplatforms = [\"linux-64\"]\n\n[dependencies]\nrust = \"*\"\n",
+    "environment": "default",
+    "startupTimeout": 300000,
+    "workerMode": "deactivated"
+  },
+  {
+    "id": "b7f4e2a9c15d3806",
+    "type": "global-config",
+    "env": [],
+    "modules": {
+      "@hyamanieu/node-red-pixi-tasks": "1.0.0"
     }
+  }
 ]
