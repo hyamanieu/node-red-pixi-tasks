@@ -16,7 +16,12 @@ without changing the flow. Or any compiled language [pixi](https://pixi.prefix.d
 - [node-red-pixi-tasks](#node-red-pixi-tasks)
   - [The idea](#the-idea)
   - [What you get over an `exec` node](#what-you-get-over-an-exec-node)
-  - [Five nodes](#five-nodes)
+  - [The nodes](#the-nodes)
+    - [pixi workspace](#pixi-workspace)
+    - [pixi python](#pixi-python)
+    - [pixi run](#pixi-run)
+    - [pixi code](#pixi-code)
+    - [pixi source files](#pixi-source-files)
   - [Rust, and other compiled languages](#rust-and-other-compiled-languages)
     - [A Rust workspace, end to end](#a-rust-workspace-end-to-end)
   - [Design principles](#design-principles)
@@ -81,43 +86,129 @@ changes.
 Arguments and return values are converted at the boundary, so you are not serialising to a command
 line and parsing stdout by hand.
 
-## Five nodes
+## The nodes
 
-- **pixi workspace** (configuration node): describes an environment, meaning which packages it needs,
-  and builds it as a pixi workspace. Owned once, referenced by many nodes. Its dependencies can be
-  listed one per line, or the environment can be defined by writing its complete manifest
-  (`pixi.toml`) for cases the list cannot express, such as extra channels, several platforms or
-  optional features.
-- **pixi python**: references a **pixi workspace** and stores a Python function body as text,
-  authored in the edit dialog (like Node-RED's core function node, but Python). You can also list
-  modules to pre-import, so the function body can use them without import statements. This node needs
-  the workspace's Python worker.
-- **pixi run**: references a **pixi workspace** and stores a command name (and optionally fixed
-  arguments), resolved on the environment's PATH. The command is executed via `pixi run` inside the
-  workspace, and needs no worker at all. This covers CLI tools with no Python API, packages too large
-  to write inline, and compiled languages.
-- **pixi code**: holds one file's name and content, and emits them as `msg.filename` and
-  `msg.payload`. It writes nothing itself. A **Highlight** selector picks the editor's mode for JSON,
-  YAML, Python, TOML or Rust; whether a mode lights the text up depends on the editor build Node-RED
-  ships, exactly as for the core template node's own formats.
-- **pixi source files**: references a **pixi workspace** and writes the files a message describes
-  into that workspace's `src` folder, one plain file name each: a string payload with
-  `msg.filename`, or an array of `{ filename, payload }`. An empty payload deletes that file. Its
-  output reports what `src` holds afterwards: every file's name, creation and modification time, and
-  whether this message created it, modified it or left it alone, plus the names it deleted. Needs no
-  worker either.
+All five sit in the `pixi` palette category and work together: one describes the environment, the
+others run code in it or write files into it.
 
-Calls run in parallel when the environment can support it: the **pixi workspace** node chooses a
-**worker mode** (`auto`, `threads`, `processes`, `sequential` or `deactivated`), and `auto` uses
-process parallelism on a regular Python build and thread parallelism on a no-GIL one. Responses are
-matched to their request, so parallel calls may reach the node out of order. The node's help tab
-explains the trade-offs.
+### pixi workspace
+
+The configuration node. It describes an environment, meaning which packages it needs, and builds it
+as a workspace of its own. You own one per environment and reference it from the other nodes.
+
+The environment can be defined two ways. The simple editor takes a list of dependencies, one per
+line, version specifiers allowed (`python-freethreading=3.15`, `numpy`, `pandas>=2.0`). The manifest
+editor takes the complete `pixi.toml`, for what a list cannot express: extra channels, several
+platforms, `[feature.*]` sections, tasks, platform-specific dependencies. A manifest needs a
+`[workspace]` table with the channels and platforms to resolve against, and a `[dependencies]` table.
+Opening the manifest editor on an environment that already exists loads the `pixi.toml` that
+environment has, so you start from the file in use. The two editors are not convertible: saving a
+manifest takes over the definition of the environment, and going back to the list discards the
+manifest text stored in the node, leaving the file on disk as it was.
+
+The environment itself lives in a folder named after the node's **Name**, on the Node-RED host, and
+survives restarts. Deleting the configuration node deletes that folder for good, build cache
+included.
+
+**Worker mode** is what the rest of the package builds on:
+
+- **auto** (default) runs calls on threads when the interpreter has no GIL, and in processes when it
+  has one, so CPU-bound work is parallel either way.
+- **threads** runs them on a pool of threads inside the worker. Real parallelism only on a no-GIL
+  build; with the GIL, I/O-bound calls still overlap while CPU-bound ones take turns.
+- **processes** runs them in a pool of separate interpreters. CPU-bound calls are parallel even with
+  the GIL, at the cost of copying payload and result across, one interpreter per process in memory,
+  and no shared state between calls.
+- **sequential** runs them one after another in the worker. Lowest latency, shared state, and one
+  slow call blocks the others.
+- **deactivated** starts no worker at all. The environment is installed and **pixi run** works in
+  it, while **pixi python** reports an error. This is how an environment with no Python interpreter
+  in it is described, a Rust one for example.
+
+Responses are matched to their request, so parallel calls may reach the node out of order. For the
+best parallel performance, depend on `python-freethreading` instead of `python`. In `processes` mode
+the payload and the result must be picklable; they are plain JSON today, so they always are.
+
+### pixi python
+
+Runs the Python function body written in the dialog, for each message, in the environment's
+persistent worker. You write the body only: no `def`, `payload` as the input variable, and `return`
+for the result, like Node-RED's core function node but in Python. The return value becomes
+`msg.payload`, and everything else on the message is preserved.
+
+**Pre-imported Modules** takes a comma-separated list (`numpy,pandas`) imported before each call, so
+the body can use them without import statements. **Timeout** is per call, in milliseconds, and 0
+disables it. Exceptions come back through `node.error` with type, message and traceback, so a
+`catch` node handles them.
+
+This node needs an interpreter in the workspace: with worker mode `deactivated` it reports an error
+instead of running. Modules kept in the flow are importable with
+`import sys; sys.path.insert(0, "src")`, but the worker imports a module once and keeps it, so
+redeploy after editing one.
+
+### pixi run
+
+Runs a command inside the environment for each message, one process per message, with
+`pixi run -e <environment> -x <command> [args...]`. The command is resolved on the environment's
+PATH. This covers CLI tools with no Python API, packages too large to write inline, and compiled
+languages, and it works whether or not the workspace runs a worker.
+
+**Fixed Arguments** are prepended to the arguments a message brings. The payload becomes arguments:
+an array element by element, an object as a single JSON string, anything else as one stringified
+value. Set **Payload** to **Ignore** when the message only triggers the command, which is what a
+build node wants when it follows **pixi source files**.
+
+stdout, trimmed, becomes `msg.payload`. A non-zero exit code or a timeout is reported through
+`node.error`, with the end of the tool's stderr in the message and the whole output on
+`msg.error.stderr`. **Timeout** is per call, in milliseconds.
+
+### pixi code
+
+Holds one file: a plain name and its content. It writes nothing itself, it emits them as
+`msg.filename` and `msg.payload`, ready for **pixi source files**. The node shows that file name on
+the canvas when it has no name of its own, which is what tells two of them apart in a flow.
+
+**File name** is a plain name such as `main.py` or `utils.rs`, not a path; leave it blank to keep the
+one the message already carries. **Highlight** picks the editor's mode for JSON, YAML, Python, TOML
+or Rust and only changes the colours: the content is emitted exactly as written. Whether a mode
+lights the text up depends on the editor build Node-RED ships, as it does for the core template
+node's own formats.
+
+### pixi source files
+
+Writes what a message describes into the selected workspace's `src` folder, then reports what that
+folder holds. It needs no worker, so it works with worker mode `deactivated` too.
+
+Two shapes arrive: a string or Buffer payload, written to the file named by `msg.filename`, or an
+array of `{ filename, payload }` objects, each written to its own file in order, with `msg.filename`
+ignored. An empty payload deletes that file, which is how a flow removes a source it no longer
+needs, and an empty array does nothing rather than deleting everything.
+
+`src` stays flat, and a name containing a directory is refused. Node-RED is not the place to grow a
+package tree; it is for a couple of files an environment compiles or imports. A file whose content
+did not change is not rewritten, so its modification time stays put and a compiler behind it stays
+incremental. Every entry of an array is checked before the first write, so one bad entry cannot
+leave half a set behind.
+
+The output is the report of the folder:
+
+| Key | Contents |
+| --- | --- |
+| `files` | every file in `src`, sorted, as `{ filename, created, modified, status }` |
+| `workspace` | the name of the workspace written to |
+| `deleted` | the names this message removed |
+
+`status` is `created`, `modified` or `unchanged`, and a file the message did not touch stays
+`unchanged`. `created` is the file's birth time, which not every filesystem records, so it is `null`
+there rather than a wrong date.
+
+From `src`, the files are reached the ordinary way: `cargo build` and `cargo run` for Rust,
+`python src/report.py` through **pixi run** for Python.
 
 Reusable logic is installed as a dependency (PyPI, conda-forge, git URL, or a private index), then
-referenced either by importing it in a **pixi python** body, or by calling its CLI entry point with
-**pixi run**. Sources you keep in the flow are written into the workspace's `src` folder by
-**pixi source files**, and reached from there by name. Putting files elsewhere on the Node-RED host
-by hand is not supported and is out of scope.
+referenced either by importing it in a **pixi python** body or by calling its CLI entry point with
+**pixi run**. Sources you keep in the flow are what **pixi code** and **pixi source files** are for.
+Putting files elsewhere on the Node-RED host by hand is not supported and is out of scope.
 
 ## Rust, and other compiled languages
 
@@ -167,11 +258,6 @@ One workspace can serve both languages: list `python` and `rust` in the same man
 worker active, and use **pixi python** for Python and **pixi run** for the compiled program.
 Since the environment is reproducible and locked, moving it to a container or a remote machine later
 is a configuration change, not a rewrite of the flow.
-
-`src` stays flat on purpose: Node-RED is not the place to grow a package tree, so a file name
-containing a directory is refused. From there the files are reached the ordinary way: `cargo build`
-and `cargo run` for Rust, `python src/report.py` through **pixi run** for Python, or
-`import sys; sys.path.insert(0, "src")` in a **pixi python** body.
 
 *Note:* a Rust environment is large (about 1.6 GB) and the first build needs network access to
 crates.io.
