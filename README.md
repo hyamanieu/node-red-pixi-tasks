@@ -81,8 +81,9 @@ line and parsing stdout by hand.
   workspace, and needs no worker at all. This covers CLI tools with no Python API, packages too large
   to write inline, and compiled languages.
 - **pixi code**: holds one file's name and content, and emits them as `msg.filename` and
-  `msg.payload`. It writes nothing itself. The editor highlights JSON, YAML and Python; TOML and Rust
-  are shown in the nearest mode the bundled editor has, since it ships neither.
+  `msg.payload`. It writes nothing itself. A **Highlight** selector picks the editor's mode for JSON,
+  YAML, Python, TOML or Rust; whether a mode lights the text up depends on the editor build Node-RED
+  ships, exactly as for the core template node's own formats.
 - **pixi source files**: references a **pixi workspace** and writes the files a message describes
   into that workspace's `src` folder, one plain file name each — a string payload with
   `msg.filename`, or an array of `{ filename, payload }`. An empty payload deletes that file. Its
