@@ -1,24 +1,24 @@
 # node-red-pixi-tasks
 
-[![CI](https://github.com/hyamanieu/node-red-python-tasks/actions/workflows/ci.yml/badge.svg)](https://github.com/hyamanieu/node-red-python-tasks/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@hyamanieu/node-red-pixi-tasks.svg)](https://www.npmjs.com/package/@hyamanieu/node-red-pixi-tasks)
-[![Node-RED](https://img.shields.io/badge/Node--RED-4%20to%205-red.svg)](#compatibility)
-[![Node.js](https://img.shields.io/badge/Node.js-20%20to%2024-green.svg)](#compatibility)
-[![Python](https://img.shields.io/badge/Python-3.12%20to%203.15-blue.svg)](#compatibility)
+[![CI](https://github.com/hyamanieu/node-red-pixi-tasks/actions/workflows/ci.yml/badge.svg)](https://github.com/hyamanieu/node-red-pixi-tasks/actions/workflows/ci.yml)
+[![Node-RED](https://img.shields.io/badge/Node--RED-4%20to%205-red.svg)](#installation)
+[![Node.js](https://img.shields.io/badge/Node.js-20%20to%2024-green.svg)](#installation)
+[![Python](https://img.shields.io/badge/Python-3.12%20to%203.15-blue.svg)](#installation)
 [![Licence: MIT](https://img.shields.io/badge/Licence-MIT-yellow.svg)](./LICENSE)
 
 **Call Python from your Node-RED flows, on this machine, in a container or on a cloud GPU,
 without changing the flow. Or any compiled language [pixi](https://pixi.prefix.dev/) supports, like Rust.**
 
-> **Status: released, version 1.0.0.** Phases 0 to 2 are complete and the package is published to
-> npm. Phase 3 (container execution) is next; see [ROADMAP.md](./ROADMAP.md) for the plan.
+> **Status: 1.0.0, the first release.** Phases 0 to 2 are complete. The package is not on npm yet;
+> until it is, install it from this repository (see [Installation](#installation)). Phase 3
+> (container execution) is next; see [ROADMAP.md](./ROADMAP.md) for the plan.
 
 - [node-red-pixi-tasks](#node-red-pixi-tasks)
   - [The idea](#the-idea)
   - [What you get over an `exec` node](#what-you-get-over-an-exec-node)
   - [Five nodes](#five-nodes)
   - [Rust, and other compiled languages](#rust-and-other-compiled-languages)
-    - [A Rust workspace, end to end.](#a-rust-workspace-end-to-end)
+    - [A Rust workspace, end to end](#a-rust-workspace-end-to-end)
   - [Design principles](#design-principles)
   - [Non-goals](#non-goals)
   - [Related work](#related-work)
@@ -28,7 +28,6 @@ without changing the flow. Or any compiled language [pixi](https://pixi.prefix.d
   - [Examples](#examples)
   - [Contributing](#contributing)
   - [Licence](#licence)
-
 
 Roadmap status:
 
@@ -51,7 +50,7 @@ Today the answer is an `exec` node running `python script.py`. This package repl
 something you can put in production:
 
 ```
-[ MQTT in ] → [ python function: detect_anomaly ] → [ switch ] → [ alert ]
+[ MQTT in ] → [ pixi python: detect_anomaly ] → [ switch ] → [ alert ]
 ```
 
 You write a normal Python function. The node calls it. The return value comes out of the node.
@@ -89,7 +88,7 @@ line and parsing stdout by hand.
   listed one per line, or the environment can be defined by writing its complete manifest
   (`pixi.toml`) for cases the list cannot express, such as extra channels, several platforms or
   optional features.
-- **python function**: references a **pixi workspace** and stores a Python function body as text,
+- **pixi python**: references a **pixi workspace** and stores a Python function body as text,
   authored in the edit dialog (like Node-RED's core function node, but Python). You can also list
   modules to pre-import, so the function body can use them without import statements. This node needs
   the workspace's Python worker.
@@ -115,18 +114,10 @@ matched to their request, so parallel calls may reach the node out of order. The
 explains the trade-offs.
 
 Reusable logic is installed as a dependency (PyPI, conda-forge, git URL, or a private index), then
-referenced either by importing it in a **python function** body, or by calling its CLI entry point
-with **pixi run**. Sources you keep in the flow are written into the workspace's `src` folder by
+referenced either by importing it in a **pixi python** body, or by calling its CLI entry point with
+**pixi run**. Sources you keep in the flow are written into the workspace's `src` folder by
 **pixi source files**, and reached from there by name. Putting files elsewhere on the Node-RED host
 by hand is not supported and is out of scope.
-
-
-`src` stays flat on purpose. Node-RED is not the place to grow a package tree: it is for a couple of
-files an environment compiles or imports, so a file name containing a directory is refused. From
-there, the files are reached the ordinary way: `cargo build` and `cargo run` for Rust,
-`python src/report.py` through **pixi run** for Python, or `import sys; sys.path.insert(0, "src")` in a
-**python function** body. Note that the worker imports a module once and keeps it, so redeploy
-after editing one.
 
 ## Rust, and other compiled languages
 
@@ -134,8 +125,8 @@ Python is what this package is for: the worker, the parallel modes and the edito
 it. The environment is a general [pixi](https://pixi.sh) environment, though, so a compiled language
 is not blocked: it just does not get a worker.
 
-### A Rust workspace, end to end. 
-This is the [pixi Rust tutorial](https://pixi.prefix.dev/latest/tutorials/rust/) 
+### A Rust workspace, end to end
+This is the [pixi Rust tutorial](https://pixi.prefix.dev/latest/tutorials/rust/)
 with one node per command:
 
 1. **pixi workspace**, **Define the environment by** → *writing the manifest*, with `rust` in the
@@ -173,12 +164,17 @@ with one node per command:
 The program reads the payload as its first argument (`std::env::args()`).
 
 One workspace can serve both languages: list `python` and `rust` in the same manifest, keep the
-worker active, and use **python function** for Python and **pixi run** for the compiled program.
+worker active, and use **pixi python** for Python and **pixi run** for the compiled program.
 Since the environment is reproducible and locked, moving it to a container or a remote machine later
 is a configuration change, not a rewrite of the flow.
 
-*Note:* a Rust environment is large (about 1.6 GB) and the first build needs network access to crates.io.
+`src` stays flat on purpose: Node-RED is not the place to grow a package tree, so a file name
+containing a directory is refused. From there the files are reached the ordinary way: `cargo build`
+and `cargo run` for Rust, `python src/report.py` through **pixi run** for Python, or
+`import sys; sys.path.insert(0, "src")` in a **pixi python** body.
 
+*Note:* a Rust environment is large (about 1.6 GB) and the first build needs network access to
+crates.io.
 
 ## Design principles
 
@@ -208,14 +204,22 @@ already meet your needs, use them: they are older and have seen far more use tha
 
 ## Installation
 
+The package is not on npm yet, so install it from this repository:
+
 ```bash
 cd ~/.node-red
-npm install @hyamanieu/node-red-pixi-tasks
+npm install github:hyamanieu/node-red-pixi-tasks
 ```
 
-Restart Node-RED: the three nodes appear in the palette under the `python` category.
+Restart Node-RED: the five nodes appear in the palette under the `pixi` category. Once the package is
+published, `npm install @hyamanieu/node-red-pixi-tasks` replaces that command.
 
-[pixi](https://pixi.sh/latest/#installation) is installed automatically during `npm install`, into
+Supported: Node-RED 4.1 to 5, Node.js 20 to 24, Python 3.12 to 3.15 on Linux x86-64. Every
+combination in that list runs in CI on each push, and the badge at the top of this page reports the
+result.
+
+[pixi](https://pixi.sh/latest/#installation) is the package manager that builds each node's
+environment, in a folder of its own. It is installed automatically during `npm install`, into
 `~/.pixi`. It is a single static binary with no dependencies of its own. Set `PIXI_HOME` to put it
 somewhere else, or to point at an installation you already have. The bootstrap step needs network
 access and `curl`; if you install with `--ignore-scripts`, or you would rather manage pixi yourself,
@@ -224,7 +228,6 @@ that works too. The nodes look for `PIXI_HOME` first, then `~/.pixi`, then `pixi
 *Note:* the Node-RED base Docker image runs on Alpine, which uses musl rather than glibc. On that
 image, installing Python 3.14 or later, or using libraries with C-compiled code such as `numpy`,
 fails.
-
 
 ## Developer setup
 
@@ -245,7 +248,7 @@ To stop: `docker compose down`.
 The tests run inside the development container, which is how CI runs them:
 
 ```bash
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npm test'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && npm test'
 ```
 
 `npm test` runs two layers in sequence:
@@ -263,17 +266,17 @@ environments it manages live under `~/.node-red-pixi/workspaces`. It also define
 
 ```bash
 # same suite on another Python version
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && NRPYRUN_TEST_PYTHON_ENV=py312 npm test'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && NRPYRUN_TEST_PYTHON_ENV=py312 npm test'
 ```
 
 Each layer can be run on its own:
 
 ```bash
 # Node.js layer (or a single spec, e.g. test/lib/worker_modes_spec.js)
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npx mocha test/*/*_spec.js'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && npx mocha test/*/*_spec.js'
 
 # Python layer, exactly as scripts/run-python-tests.js invokes it
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python pixi run --manifest-path test/pixi.toml -e py314 python -m unittest discover -s python/tests -v'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && PYTHONPATH=python pixi run --manifest-path test/pixi.toml -e py314 python -m unittest discover -s python/tests -v'
 ```
 
 Notes:
@@ -296,14 +299,14 @@ Notes:
 [`examples/`](./examples) holds the flows the tests load: a minimal call, a throughput benchmark and
 a parallel task, plus `rust_task.json`, which follows the pixi Rust tutorial command by command, and
 `python_src_files.json`, which keeps two Python modules in the flow and runs them from `src` (see the
-Rust and `src` sections above). End-to-end examples, including a full industrial stack with ingestion,
-storage and dashboards, live in a separate repository so this one stays focused on the nodes:
+Rust section above). End-to-end examples, including a full industrial stack with ingestion, storage
+and dashboards, live in a separate repository so this one stays focused on the nodes:
 `node-red-pixi-tasks-examples`.
 
 ## Contributing
 
-Issues and pull requests are welcome. With 1.0.0 released the node interfaces are stable, so
-behaviour changes are expected to come with a test and a note in the pull request. See
+Issues and pull requests are welcome. The node interfaces are frozen for 1.0.0, so behaviour changes
+are expected to come with a test and a note in the pull request. See
 [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## Licence

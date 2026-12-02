@@ -9,23 +9,23 @@ to a later phase should be filed as an issue, not implemented early.
 
 ## Current release
 
-**1.0.0** is the first published version, and it closes Phases 0, 1 and 2: the containerised
-development environment, local execution, and the Phase 2 ergonomics. It is published to npm as
-`@hyamanieu/node-red-pixi-tasks`. Phase 3 starts from that tag; nothing from a later phase is in
-1.0.0.
+**1.0.0** is the first release, and it closes Phases 0, 1 and 2: the containerised development
+environment, local execution, and the Phase 2 ergonomics. It is not on npm yet; the tag, the publish
+and Phase 3 all start from it. Nothing from a later phase is in 1.0.0.
 
 The package is named after the environment manager rather than the language, and its nodes are
-`pixi-workspace`, `python-function`, `pixi-run`, `pixi-code` and `pixi-source-files`. The focus does
-not move: Python is what the project is for, and the worker, its parallel modes and the function
-editor exist for it. The naming says instead that the *environment* is a pixi environment, which
-leaves a door open: a workspace defined by its manifest with `rust` (or anything else pixi installs)
-and its **worker mode** set to `deactivated` has no Python in it, and `pixi-run` compiles and runs
-that code like any other CLI. The sources that workspace compiles are kept in the flow by `pixi-code`
-and `pixi-source-files`, which write plain files into the workspace's `src` folder — useful for Python
-as well, and no reason to grow a package tree in Node-RED.
-That is an escape hatch for people who need a compiled language, not a second supported language: no
-worker, no function node, no new protocol. It also keeps the later phases honest — what moves to a
-container or a remote machine in Phase 3 and Phase 5 is the environment, whatever runs inside it.
+`pixi-workspace`, `python-function`, `pixi-run`, `pixi-code` and `pixi-source-files` — **pixi
+workspace**, **pixi python**, **pixi run**, **pixi code** and **pixi source files** in the palette.
+The focus does not move: Python is what the project is for, and the worker, its parallel modes and
+the function editor exist for it. The naming says instead that the *environment* is a pixi
+environment, which leaves a door open: a workspace defined by its manifest with `rust` (or anything
+else pixi installs) and its **worker mode** set to `deactivated` has no Python in it, and `pixi-run`
+compiles and runs that code like any other CLI. The sources that workspace compiles are kept in the
+flow by `pixi-code` and `pixi-source-files`, which write plain files into the workspace's `src` folder
+— useful for Python as well, and no reason to grow a package tree in Node-RED. That is an escape
+hatch for people who need a compiled language, not a second supported language: no worker, no
+function node, no new protocol. It also keeps the later phases honest — what moves to a container or
+a remote machine in Phase 3 and Phase 5 is the environment, whatever runs inside it.
 
 ## Guiding constraint
 
