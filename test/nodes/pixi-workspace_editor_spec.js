@@ -51,9 +51,9 @@ function stubJQuery(values) {
             },
             text: () => chain, toggle: () => chain, on: () => chain, css: () => chain,
             typedInput: () => chain, length: 1,
-            // the project files list: the dialog builds rows and reads them
-            // back, but this spec only cares about editor modes, so the
-            // methods are chains and nothing is kept
+            // the dialog still calls a few list helpers on itself; this spec
+            // only cares about editor modes, so they are chains and nothing is
+            // kept
             empty: () => chain, append: () => chain, prepend: () => chain,
             remove: () => chain, off: () => chain, each: () => chain,
             find: () => chain, children: () => chain, attr: () => chain,

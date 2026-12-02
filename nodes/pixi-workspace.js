@@ -69,13 +69,6 @@ module.exports = function(RED) {
         // holds the complete pixi.toml manifest the user wrote
         this.definitionMode = config.definitionMode === 'toml' ? 'toml' : 'simple';
         this.manifest = typeof config.manifest === 'string' ? config.manifest : '';
-        // Files the workspace owns, carried by the node so the flow is their
-        // source of truth: a Rust crate, a script, a config file. Each entry is
-        // { path, content } relative to the workspace folder.
-        this.files = Array.isArray(config.files)
-            ? config.files.filter(file => file && typeof file.path === 'string' && file.path.trim().length > 0)
-                .map(file => ({ path: file.path.trim(), content: typeof file.content === 'string' ? file.content : '' }))
-            : [];
         this.environment = config.environment || 'default';
         this.startupTimeout = parseInt(config.startupTimeout) || 120000;
         // How the worker executes calls: 'auto' lets the worker choose from
@@ -167,23 +160,6 @@ module.exports = function(RED) {
                 projectOptions.manifest = this.manifest;
             }
             this.projectDir = await ProjectManager.createProject(this.name, deps, projectOptions);
-            // The node also carries the program the environment runs: write
-            // those files into the workspace, so editing them is editing the
-            // flow rather than a folder on the host. A file whose content did
-            // not change is left alone, keeping builds incremental.
-            const previousFiles = (ProjectManager.readWorkspaceMeta(this.projectDir) || {}).files;
-            if (this.files.length > 0 || (Array.isArray(previousFiles) && previousFiles.length > 0)) {
-                // A row the user removed takes its file with it, so old sources
-                // cannot keep compiling behind the flow
-                const removed = await ProjectManager.removeProjectFiles(this.projectDir, previousFiles, this.files);
-                if (removed.length > 0) {
-                    this.log(`Removed ${removed.join(', ')} from ${this.projectDir}`);
-                }
-                const result = await ProjectManager.writeWorkspaceFiles(this.projectDir, this.files);
-                if (result.written.length > 0) {
-                    this.log(`Wrote ${result.written.join(', ')} into ${this.projectDir}`);
-                }
-            }
             // Record which config node owns the workspace, so the workspace can
             // be represented as a config node again if the flow file is lost
             await ProjectManager.saveWorkspaceMeta(this.projectDir, {
@@ -192,7 +168,6 @@ module.exports = function(RED) {
                 dependencies: deps,
                 definitionMode: this.definitionMode,
                 manifest: this.manifest,
-                files: this.files,
                 environment: this.environment,
                 startupTimeout: this.startupTimeout,
                 workerMode: this.workerMode

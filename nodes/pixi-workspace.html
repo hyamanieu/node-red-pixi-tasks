@@ -162,46 +162,10 @@
         manifestRequested = false;
     }
 
-    // Project files: the program the environment runs, carried by the node so
-    // that editing it is editing the flow. The rows live in the DOM, so the
-    // collector is shared by the edit hooks (Node-RED calls oneditsave on the
-    // node, and the hooks also run on a plain object when the dialog is
-    // cancelled).
-    function collectProjectFiles() {
-        var files = [];
-        $('#pixi-workspace-files .pixi-workspace-file').each(function() {
-            var filePath = $(this).find('.pixi-workspace-file-path').val().trim();
-            if (filePath.length === 0) {
-                return;
-            }
-            files.push({
-                path: filePath,
-                content: $(this).find('.pixi-workspace-file-content').val()
-            });
-        });
-        return files;
-    }
-
-    function addProjectFileRow(file) {
-        var row = $('<div class="pixi-workspace-file" style="margin-bottom: 10px; padding: 8px; border: 1px solid var(--red-ui-form-input-border-color, #ccc); border-radius: 4px;"></div>');
-        var head = $('<div style="display: flex; align-items: center; gap: 6px;"></div>');
-        var pathInput = $('<input type="text" class="pixi-workspace-file-path" placeholder="src/main.rs" style="flex: 1;">')
-            .val(file && file.path ? file.path : '');
-        var remove = $('<button type="button" class="red-ui-button red-ui-button-small" title="Remove this file"><i class="fa fa-trash"></i></button>');
-        remove.on('click', function(e) {
-            e.preventDefault();
-            row.remove();
-        });
-        head.append($('<i class="fa fa-file-code-o"></i>'), pathInput, remove);
-        var content = $('<textarea class="pixi-workspace-file-content" rows="8" spellcheck="false" placeholder="// file contents" style="width: 100%; box-sizing: border-box; font-family: monospace; margin-top: 6px; resize: vertical;"></textarea>')
-            .val(file && typeof file.content === 'string' ? file.content : '');
-        row.append(head, content);
-        $('#pixi-workspace-files').append(row);
-    }
-
     RED.nodes.registerType('pixi-workspace',{
         category: 'config',
         color: '#306998',
+        paletteLabel: 'pixi workspace',
         defaults: {
             name: {value: '', required: true},
             definitionMode: {value: 'simple'},
@@ -215,10 +179,7 @@
             }},
             environment: {value: 'default'},
             startupTimeout: {value: 120000, validate:RED.validators.number() },
-            workerMode: {value: 'auto'},
-            // The program the environment runs: [{ path, content }] relative to
-            // the workspace folder, written there at deploy
-            files: {value: []}
+            workerMode: {value: 'auto'}
         },
         icon: "font-awesome/fa-cog",
         label: function() {
@@ -366,19 +327,8 @@
             });
 
             showMode(false);
-
-            // Project files: render what the node carries, and let the user add
-            // or remove entries. Values are read back in oneditsave.
-            $('#pixi-workspace-files').empty();
-            (that.files || []).forEach(addProjectFileRow);
-            $('#pixi-workspace-files-add').off('click').on('click', function(e) {
-                e.preventDefault();
-                addProjectFileRow(null);
-            });
         },
         oneditsave: function() {
-            // The project files are the rows in the dialog, not a form field
-            this.files = collectProjectFiles();
             var useManifest = $('#node-config-input-definitionMode').val() === 'toml';
             if (useManifest) {
                 if (manifestEditor) {
@@ -431,12 +381,6 @@
     <div class="form-row" id="pixi-workspace-mode-warning-row">
         <div class="form-tip" id="pixi-workspace-mode-warning" style="color: var(--red-ui-text-color-error);"></div>
     </div>
-    <div class="form-row" id="pixi-workspace-files-row">
-        <label><i class="fa fa-file-code-o"></i> Project files</label>
-        <div class="form-tip">Files this node writes into the workspace folder at deploy: the program the environment runs, so editing it is editing the flow. For a Rust workspace, add <code>Cargo.toml</code> and <code>src/main.rs</code>. Paths are relative to the workspace folder; <code>pixi.toml</code>, <code>pixi.lock</code> and the workspace metadata file are managed by the node and cannot be replaced here.</div>
-        <div id="pixi-workspace-files"></div>
-        <button type="button" id="pixi-workspace-files-add" class="red-ui-button red-ui-button-small"><i class="fa fa-plus"></i> Add file</button>
-    </div>
     <div class="form-row">
         <label for="node-config-input-environment"><i class="fa fa-cog"></i> Environment</label>
         <input type="text" id="node-config-input-environment" placeholder="default">
@@ -469,9 +413,6 @@
     <p><b>Writing the manifest</b>: the editor holds the complete <code>pixi.toml</code> of the workspace, for environments the simple list cannot express (extra channels, several platforms, <code>[feature.*]</code> sections, tasks, platform-specific dependencies). The manifest is what gets installed; the dependency list is no longer used.</p>
     <p>A manifest needs a <code>[workspace]</code> table with the channels and platforms to resolve against, and a <code>[dependencies]</code> table. When a worker runs in this environment it must provide an interpreter, either <code>python</code> or <code>python-freethreading</code>; with <b>Worker mode</b> set to <b>deactivated</b> it needs none, which is how a Rust-only environment is described. Switching to the manifest editor on a workspace that already exists loads the <code>pixi.toml</code> that workspace has, so you start from the file that is actually in use rather than a blank editor.</p>
     <p><b>Note:</b> the two editors are not convertible. Saving a manifest takes over the definition of the environment, and the simple editor cannot represent what you wrote there, so going back to the dependency list discards the manifest text stored in this node. The <code>pixi.toml</code> already on disk is left as it is in that case.</p>
-    <h3>Project files</h3>
-    <p><b>Project files</b> are written into the workspace folder at deploy: each row is a path relative to that folder, plus its content. This is how a workspace carries the program it runs — a Rust crate's <code>Cargo.toml</code> and <code>src/main.rs</code>, a script, a configuration file — so the code lives in the flow instead of in a directory on the host. Editing it is editing the flow, and it survives a redeploy that rebuilds the environment.</p>
-    <p>A file is rewritten only when its content changed, so a build behind it stays incremental. <code>pixi.toml</code>, <code>pixi.lock</code> and the workspace's metadata file are managed by the node and cannot be replaced here, and a path that would leave the workspace folder is refused.</p>
     <p><b>Environment</b> should be left to its default value in most cases.</p>
     <p><b>Worker mode</b> selects how incoming calls are executed in the worker process:</p>
     <ul>
@@ -484,7 +425,7 @@
     <p>For best parallel performance, use a no-GIL Python by depending on <code>python-freethreading</code> (e.g. <code>python-freethreading=3.15</code>) instead of <code>python</code>: with <b>auto</b>, such a workspace runs on threads, which parallelize CPU-bound work without the per-call copying of processes.</p>
     <p><b>Note:</b> in <code>processes</code> mode the message payload and the function result must be picklable to cross into a pool process. Payloads are currently plain JSON, so they always are, but this may change in the future.</p>
     <h3>Other languages</h3>
-    <p>Python is what this package is for, and the worker and its parallel modes exist for it. The environment itself is a general pixi environment, though, so a compiled language does not need anything new: depend on <code>rust</code> in the workspace's manifest, set <b>Worker mode</b> to <b>deactivated</b>, put the crate in the workspace folder, and use a <b>pixi-run</b> node with <code>cargo run --release</code> to compile and run it.</p>
-    <p>A workspace can serve both at once: list <code>python</code> and <code>rust</code> in the same manifest, keep the worker active, call Python with <b>python-function</b> and the compiled program with <b>pixi-run</b>. Because the environment is locked and reproducible, the same workspace can later move to a container or a remote machine without touching the flow.</p>
-    <p><b>Note:</b> This is a configuration node. It will not appear as a node in your flows but can be referenced by python-function and pixi-run nodes.</p>
+    <p>Python is what this package is for, and the worker and its parallel modes exist for it. The environment itself is a general pixi environment, though, so a compiled language does not need anything new: depend on <code>rust</code> in the workspace's manifest, set <b>Worker mode</b> to <b>deactivated</b>, and put the crate together with <b>pixi code</b> and <b>pixi source files</b>, then build and run it with a <b>pixi run</b> node.</p>
+    <p>A workspace can serve both at once: list <code>python</code> and <code>rust</code> in the same manifest, keep the worker active, call Python with <b>python function</b> and the compiled program with <b>pixi run</b>. Because the environment is locked and reproducible, the same workspace can later move to a container or a remote machine without touching the flow.</p>
+    <p><b>Note:</b> This is a configuration node. It will not appear as a node in your flows but can be referenced by python function, pixi run and pixi source files nodes.</p>
 </script>
