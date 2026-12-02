@@ -15,12 +15,12 @@
   "author": "",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/hyamanieu/node-red-python-tasks.git"
+    "url": "git+https://github.com/hyamanieu/node-red-pixi-tasks.git"
   },
   "bugs": {
-    "url": "https://github.com/hyamanieu/node-red-python-tasks/issues"
+    "url": "https://github.com/hyamanieu/node-red-pixi-tasks/issues"
   },
-  "homepage": "https://github.com/hyamanieu/node-red-python-tasks#readme",
+  "homepage": "https://github.com/hyamanieu/node-red-pixi-tasks#readme",
   "main": "nodes/index.js",
   "files": [
     "lib/",

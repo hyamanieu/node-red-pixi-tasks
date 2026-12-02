@@ -14,7 +14,7 @@ RUN command -v curl >/dev/null 2>&1 || (apt-get update \
     && rm -rf /var/lib/apt/lists/*)
 
 # Copy package.json and entrypoint first
-COPY package.json /data/node-red-node-red-python-tasks/
+COPY package.json /data/node-red-pixi-tasks/
 COPY entrypoint.sh /usr/src/node-red/entrypoint.sh
 RUN chmod +x /usr/src/node-red/entrypoint.sh
 
@@ -22,20 +22,20 @@ RUN chmod +x /usr/src/node-red/entrypoint.sh
 ENV PIXI_HOME=/usr/src/node-red/.pixi
 
 # Install pixi via npm preinstall script
-WORKDIR /data/node-red-node-red-python-tasks
+WORKDIR /data/node-red-pixi-tasks
 RUN npm install --include=dev
 
 # Add pixi to PATH
 ENV PATH="$PIXI_HOME/bin:$PATH"
 
 # Copy the nodes directory
-COPY nodes/ /data/node-red-node-red-python-tasks/nodes/
+COPY nodes/ /data/node-red-pixi-tasks/nodes/
 
 # Copy lib, python, and examples directories
-COPY lib/ /data/node-red-node-red-python-tasks/lib/
-COPY python/ /data/node-red-node-red-python-tasks/python/
-COPY examples/ /data/node-red-node-red-python-tasks/examples/
-COPY CONTRIBUTING.md /data/node-red-node-red-python-tasks/
+COPY lib/ /data/node-red-pixi-tasks/lib/
+COPY python/ /data/node-red-pixi-tasks/python/
+COPY examples/ /data/node-red-pixi-tasks/examples/
+COPY CONTRIBUTING.md /data/node-red-pixi-tasks/
 
 # The entrypoint script will create the symlink from node_modules to the mounted package
 

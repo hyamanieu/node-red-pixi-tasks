@@ -66,7 +66,7 @@ jobs:
         run: |
           docker build \
             --build-arg NODE_RED_IMAGE=${{ matrix.image }} \
-            -t node-red-python-tasks-ci .
+            -t node-red-pixi-tasks-ci .
 
       # Run as root: the GitHub checkout is owned by the runner user, and the
       # container must be able to write node_modules into the mounted repo.
@@ -80,10 +80,10 @@ jobs:
           docker run --rm \
             --user root \
             -e NRPYRUN_TEST_PYTHON_ENV=${{ matrix.python }} \
-            -v "$GITHUB_WORKSPACE:/data/node-red-node-red-python-tasks" \
-            -w /data/node-red-node-red-python-tasks \
+            -v "$GITHUB_WORKSPACE:/data/node-red-pixi-tasks" \
+            -w /data/node-red-pixi-tasks \
             --entrypoint /bin/sh \
-            node-red-python-tasks-ci \
+            node-red-pixi-tasks-ci \
             -c "npm install --include=dev --no-audit --no-fund --ignore-scripts \
                 && npm install --no-save --no-audit --no-fund --ignore-scripts node-red@${{ matrix.node_red }} \
                 && npm test"
@@ -114,8 +114,8 @@ jobs:
             --user root \
             -e NRPYRUN_TEST_RUST=1 \
             -e NRPYRUN_TEST_PYTHON_ENV=py314 \
-            -v "$GITHUB_WORKSPACE:/data/node-red-node-red-python-tasks" \
-            -w /data/node-red-node-red-python-tasks \
+            -v "$GITHUB_WORKSPACE:/data/node-red-pixi-tasks" \
+            -w /data/node-red-pixi-tasks \
             --entrypoint /bin/sh \
             node-red-pixi-tasks-rust-ci \
             -c "npm install --include=dev --no-audit --no-fund --ignore-scripts \

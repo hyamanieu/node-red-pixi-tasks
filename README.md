@@ -8,10 +8,27 @@
 [![Licence: MIT](https://img.shields.io/badge/Licence-MIT-yellow.svg)](./LICENSE)
 
 **Call Python from your Node-RED flows, on this machine, in a container or on a cloud GPU,
-without changing the flow.**
+without changing the flow. Or any compiled language [pixi](https://pixi.prefix.dev/) supports, like Rust.**
 
 > **Status: released, version 1.0.0.** Phases 0 to 2 are complete and the package is published to
 > npm. Phase 3 (container execution) is next; see [ROADMAP.md](./ROADMAP.md) for the plan.
+
+- [node-red-pixi-tasks](#node-red-pixi-tasks)
+  - [The idea](#the-idea)
+  - [What you get over an `exec` node](#what-you-get-over-an-exec-node)
+  - [Five nodes](#five-nodes)
+  - [Rust, and other compiled languages](#rust-and-other-compiled-languages)
+    - [A Rust workspace, end to end.](#a-rust-workspace-end-to-end)
+  - [Design principles](#design-principles)
+  - [Non-goals](#non-goals)
+  - [Related work](#related-work)
+  - [Installation](#installation)
+  - [Developer setup](#developer-setup)
+    - [Running the unit tests](#running-the-unit-tests)
+  - [Examples](#examples)
+  - [Contributing](#contributing)
+  - [Licence](#licence)
+
 
 Roadmap status:
 
@@ -85,7 +102,7 @@ line and parsing stdout by hand.
   YAML, Python, TOML or Rust; whether a mode lights the text up depends on the editor build Node-RED
   ships, exactly as for the core template node's own formats.
 - **pixi source files**: references a **pixi workspace** and writes the files a message describes
-  into that workspace's `src` folder, one plain file name each — a string payload with
+  into that workspace's `src` folder, one plain file name each: a string payload with
   `msg.filename`, or an array of `{ filename, payload }`. An empty payload deletes that file. Its
   output reports what `src` holds afterwards: every file's name, creation and modification time, and
   whether this message created it, modified it or left it alone, plus the names it deleted. Needs no
@@ -103,14 +120,23 @@ with **pixi run**. Sources you keep in the flow are written into the workspace's
 **pixi source files**, and reached from there by name. Putting files elsewhere on the Node-RED host
 by hand is not supported and is out of scope.
 
+
+`src` stays flat on purpose. Node-RED is not the place to grow a package tree: it is for a couple of
+files an environment compiles or imports, so a file name containing a directory is refused. From
+there, the files are reached the ordinary way: `cargo build` and `cargo run` for Rust,
+`python src/report.py` through **pixi run** for Python, or `import sys; sys.path.insert(0, "src")` in a
+**python function** body. Note that the worker imports a module once and keeps it, so redeploy
+after editing one.
+
 ## Rust, and other compiled languages
 
 Python is what this package is for: the worker, the parallel modes and the editor are built around
 it. The environment is a general [pixi](https://pixi.sh) environment, though, so a compiled language
-is not blocked — it just does not get a worker.
+is not blocked: it just does not get a worker.
 
-A Rust workspace, end to end — this is the [pixi Rust
-tutorial](https://pixi.prefix.dev/latest/tutorials/rust/) with one node per command:
+### A Rust workspace, end to end. 
+This is the [pixi Rust tutorial](https://pixi.prefix.dev/latest/tutorials/rust/) 
+with one node per command:
 
 1. **pixi workspace**, **Define the environment by** → *writing the manifest*, with `rust` in the
    dependencies:
@@ -130,7 +156,7 @@ tutorial](https://pixi.prefix.dev/latest/tutorials/rust/) with one node per comm
 3. **pixi run**, command `cargo`, fixed arguments `init`. That is the tutorial's
    `pixi run cargo init`: cargo creates `Cargo.toml` and a hello-world `src/main.rs` inside the
    workspace folder, so you do not write a manifest for the crate by hand. Cargo refuses a folder
-   that already holds a crate, so this node is for a fresh workspace — click it once.
+   that already holds a crate, so this node is for a fresh workspace. Click it once.
 4. **pixi code** → **pixi source files**, twice: once for `main.rs`, once for `utils.rs`. Each
    **pixi code** node holds one file's text and name in the flow, and the **pixi source files** node
    writes it into the workspace's `src` folder, replacing the generated `main.rs` and adding the
@@ -138,7 +164,7 @@ tutorial](https://pixi.prefix.dev/latest/tutorials/rust/) with one node per comm
    incremental.
 5. **pixi run**, command `cargo`, fixed argument `build`, then **pixi run** with `run`. `cargo run`
    compiles first when a source changed, so a single node with the argument `run` is enough if you
-   would rather have fewer parts; a separate `build` at deploy keeps the first message fast — about
+   would rather have fewer parts; a separate `build` at deploy keeps the first message fast: about
    36 ms per message once built, against about 0.4 s after an edit, on this container.
 
 `examples/rust_task.json` wires exactly that flow: three injects, one per step, so you can click
@@ -146,71 +172,13 @@ tutorial](https://pixi.prefix.dev/latest/tutorials/rust/) with one node per comm
 
 The program reads the payload as its first argument (`std::env::args()`).
 
-Payload handling is the same as for any command: the payload becomes arguments (an object becomes a
-single JSON string) and stdout becomes `msg.payload`. Two consequences worth knowing. An inject that
-only triggers a command carries no payload at all, because a timestamp would arrive as an argument to
-cargo. And a **pixi run** node that follows **pixi source files** sets **Payload** to *Ignore*: what
-that node reports is a folder listing, not an argument for the compiler. A failing command is a
-catchable error, and its message carries the end of the tool's stderr: running `cargo build` before
-anything was written reads `Command failed with exit code 101: error: could not find 'Cargo.toml' in
-…`, which is cargo telling you it has nothing to compile. `msg.error.stderr` holds the whole output.
-
 One workspace can serve both languages: list `python` and `rust` in the same manifest, keep the
 worker active, and use **python function** for Python and **pixi run** for the compiled program.
 Since the environment is reproducible and locked, moving it to a container or a remote machine later
 is a configuration change, not a rewrite of the flow.
 
-A Rust environment is large — about 1.6 GB in `.pixi` for the toolchain, against 80–180 MB for a
-typical Python one — and the first build needs network access to crates.io.
+*Note:* a Rust environment is large (about 1.6 GB) and the first build needs network access to crates.io.
 
-## Sources kept in the flow
-
-A pair of small nodes keeps a handful of files in the flow rather than in a folder on the host, which
-is what makes a compiled language practical in Node-RED and is just as useful for Python.
-
-**pixi code** holds one file — its plain name, and its text — and emits them as `msg.filename` and
-`msg.payload`. **pixi source files** names a workspace and writes whatever arrives into that
-workspace's `src` folder: a string or Buffer payload with `msg.filename`, or an array of
-`{ filename, payload }` entries, one file each. A content that is already there is not rewritten, so a
-compiler behind it does not rebuild for nothing, and an empty payload deletes the file — that is how a
-flow drops a source it used to write. Its output is the report of the folder afterwards:
-
-```json
-{
-  "files": [
-    { "filename": "main.rs", "created": "2026-01-14T09:12:03.114Z", "modified": "2026-01-14T09:12:03.114Z", "status": "created" }
-  ],
-  "workspace": "rust-env",
-  "deleted": []
-}
-```
-
-`status` is `created`, `modified` or `unchanged`; a file this message did not touch is `unchanged`.
-`created` is the file's birth time, which not every filesystem records — it is `null` there rather
-than a wrong date.
-
-`src` stays flat on purpose. Node-RED is not the place to grow a package tree: it is for a couple of
-files an environment compiles or imports, so a file name containing a directory is refused. From
-there, the files are reached the ordinary way: `cargo build` and `cargo run` for Rust,
-`python src/report.py` through **pixi run** for Python, or `import sys; sys.path.insert(0, "src")` in a
-**python function** body — noting that the worker imports a module once and keeps it, so redeploy
-after editing one.
-
-## How it works under the hood
-
-You do not need to read this section to use the package.
-
-Environments are managed with [pixi](https://pixi.sh), which resolves dependencies against
-conda-forge and writes a lockfile. That lockfile is what makes an environment reproducible: it pins
-compiled and system-level libraries that `pip` and `venv` cannot, so you can rebuild the same
-environment inside a container image or on a remote machine from the definition you used locally.
-
-If you already maintain a `pixi.toml`, paste it into the config node and it is used as-is. If you
-do not, declare your dependencies in the node and one is generated for you. Either way, you never
-have to think about pixi, though it is also the reason the same flow can run unchanged on three very
-different machines.
-
-Cloud execution is planned via [SkyPilot](https://skypilot.readthedocs.io/).
 
 ## Design principles
 
@@ -251,25 +219,12 @@ Restart Node-RED: the three nodes appear in the palette under the `python` categ
 `~/.pixi`. It is a single static binary with no dependencies of its own. Set `PIXI_HOME` to put it
 somewhere else, or to point at an installation you already have. The bootstrap step needs network
 access and `curl`; if you install with `--ignore-scripts`, or you would rather manage pixi yourself,
-that works too — the nodes look for `PIXI_HOME` first, then `~/.pixi`, then `pixi` on `PATH`.
+that works too. The nodes look for `PIXI_HOME` first, then `~/.pixi`, then `pixi` on `PATH`.
 
 *Note:* the Node-RED base Docker image runs on Alpine, which uses musl rather than glibc. On that
 image, installing Python 3.14 or later, or using libraries with C-compiled code such as `numpy`,
 fails.
 
-## Compatibility
-
-| | Supported |
-| --- | --- |
-| Node-RED | 4.1 to 5, plus `latest` |
-| Node.js | 20 (with Node-RED 4.1) to 24 (with Node-RED 5) |
-| Python | 3.12 to 3.15, on Linux x86-64, with the matrix running 3.12, 3.14 and 3.15 |
-
-Every version in that table is exercised by the suite on each pull request and each push to `main`,
-and the badge at the top of this page reports the result. The top of the matrix is a moving target —
-Node-RED `latest` with Python 3.15 — so it runs on an advisory job that reports its result without
-failing the build. Linux is the primary target: other platforms are best-effort, and a host without
-pixi skips the Python layer of the suite.
 
 ## Developer setup
 

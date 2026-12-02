@@ -1,6 +1,6 @@
-# Contributing to node-red-python-tasks
+# Contributing to node-red-pixi-tasks
 
-Thank you for your interest in contributing to node-red-python-tasks! This document outlines the process for contributing to the project.
+Thank you for your interest in contributing to node-red-pixi-tasks! This document outlines the process for contributing to the project.
 
 ## Getting Started
 
@@ -24,8 +24,8 @@ Thank you for your interest in contributing to node-red-python-tasks! This docum
 
 ```bash
 # Clone the repository
-git clone https://github.com/hyamanieu/node-red-python-tasks.git
-cd node-red-python-tasks
+git clone https://github.com/hyamanieu/node-red-pixi-tasks.git
+cd node-red-pixi-tasks
 
 # Start the development environment
 docker compose up -d

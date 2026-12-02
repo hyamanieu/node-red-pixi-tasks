@@ -16,7 +16,7 @@
 # with NRPYRUN_TEST_PYTHON=<interpreter>.
 
 [workspace]
-name = "node-red-python-tasks-tests"
+name = "node-red-pixi-tasks-tests"
 channels = ["conda-forge"]
 platforms = ["linux-64"]
 

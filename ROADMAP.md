@@ -44,10 +44,8 @@ Node-RED is deployed (which may itself be a container, but that is transparent t
 The value proposition is *"Python in your flows, anywhere, without a rewrite"*. Reproducible
 environments are how that is achieved, not what is being sold. Concretely:
 
-- User-facing names, documentation and error messages talk about **Python environments**, not about
-  pixi. `pixi` belongs in package keywords, in the "how it works" section, and in code.
 - A user who has never heard of pixi must be able to get to a working flow. If a phase's design
-  requires the user to understand the environment manager, that design is wrong.
+  requires the user to understand the environment manager for simple tasks, that design is wrong.
 - Conversely, a user who already maintains a `pixi.toml` must be able to point at it and have it
   used as-is. Power users are not forced through a simplified abstraction.
 
