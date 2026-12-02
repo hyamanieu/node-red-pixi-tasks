@@ -134,6 +134,13 @@ describe('pixi-run node', function() {
         expect(node.activeProcesses.size).to.equal(0);
     });
 
+    it('should run with the fixed arguments only when the payload is set to ignore', function() {
+        const node = new constructors['pixi-run'](makeConfig({ payloadMode: 'ignore' }));
+        node.handleInput({ payload: { files: ['main.rs'] } });
+
+        expect(spawnCalls[0].args).to.deep.equal(['run', '-e', 'default', '-x', 'mycmd', '--flag']);
+    });
+
     it('should pass an array payload as positional arguments and an object as one JSON argument', function() {
         const node = new constructors['pixi-run'](makeConfig({ args: '' }));
         node.handleInput({ payload: [1, 'two'] });

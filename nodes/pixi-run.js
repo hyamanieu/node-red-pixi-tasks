@@ -40,6 +40,9 @@ module.exports = function(RED) {
         this.workspace = config.workspace || '';
         this.command = config.command || '';
         this.args = config.args || '';
+        // Whether the payload becomes arguments ('append', the default) or only
+        // triggers the command ('ignore')
+        this.payloadMode = config.payloadMode === 'ignore' ? 'ignore' : 'append';
         this.timeout = parseInt(config.timeout) || 30000;
 
         // Get the workspace config node
@@ -158,7 +161,11 @@ module.exports = function(RED) {
         // Build the argument list based on payload type
         let processArgs = [];
 
-        if (Array.isArray(msg.payload)) {
+        if (node.payloadMode === 'ignore') {
+            // The payload triggered the command but says nothing to it: a
+            // report from an upstream node, a button press, a timestamp
+            processArgs = [];
+        } else if (Array.isArray(msg.payload)) {
             // Array payload: each element becomes a positional argument
             processArgs = msg.payload.map(arg => String(arg));
         } else if (typeof msg.payload === 'object' && msg.payload !== null) {
