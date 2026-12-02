@@ -73,7 +73,7 @@ The `compose.yml` file uses a custom Docker image (built from `Dockerfile`) that
 - Node-RED 5
 - pixi v0.81.0 installed at `/usr/src/node-red/.pixi`
 - The `node-red-pixi-tasks` package installed in development mode
-- The repository mounted as a volume at `/data/node-red-node-red-python-tasks` for live code changes
+- The repository mounted as a volume at `/data/node-red-pixi-tasks` for live code changes
 
 Changes to files in `nodes/`, `lib/`, or `python/` will be visible in the container immediately.
 To pick up changes, restart Node-RED via the editor menu or run:
@@ -88,7 +88,7 @@ Throwaway work stays inside the repository, never in `/tmp` or elsewhere on the 
 redirected test output, one-off checks, downloaded data, notes.
 
 - Use `.scratch/` at the repo root. It is gitignored; create it with `mkdir -p .scratch`.
-- Inside the dev container it is the same folder, `/data/node-red-node-red-python-tasks/.scratch/`,
+- Inside the dev container it is the same folder, `/data/node-red-pixi-tasks/.scratch/`,
   because the repository is mounted. Paths in commands can use either form.
 - Before `npm install`-ing anything there, put a `{"private": true}` `package.json` in `.scratch/`:
   without one npm walks up to the package's own manifest and adds your probe dependency to the
@@ -102,20 +102,20 @@ The host has no `node` on PATH — run everything inside the dev container:
 
 ```bash
 # full suite, exactly as CI runs it (Python on the pixi environment from test/pixi.toml)
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npm test'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && npm test'
 
 # the same suite on another Python version from test/pixi.toml (py312 | py314 | py315)
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && NRPYRUN_TEST_PYTHON_ENV=py312 npm test'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && NRPYRUN_TEST_PYTHON_ENV=py312 npm test'
 
 # a single spec
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && npx mocha test/lib/project-manager_spec.js'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && npx mocha test/lib/project-manager_spec.js'
 
 # Python layer only
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && PYTHONPATH=python pixi run -e py314 python -m unittest discover -s python/tests -v'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && PYTHONPATH=python pixi run -e py314 python -m unittest discover -s python/tests -v'
 
 # long runs: redirect into .scratch/ (never /tmp), then read it
 # (piping through `docker compose exec` can stall until the tool timeout)
-docker compose exec node-red bash -c 'cd /data/node-red-node-red-python-tasks && mkdir -p .scratch && timeout 100 npx mocha test/**/*_spec.js > .scratch/mocha.txt 2>&1; grep -E "passing|failing" .scratch/mocha.txt'
+docker compose exec node-red bash -c 'cd /data/node-red-pixi-tasks && mkdir -p .scratch && timeout 100 npx mocha test/**/*_spec.js > .scratch/mocha.txt 2>&1; grep -E "passing|failing" .scratch/mocha.txt'
 
 # docker logs runs on the HOST, not inside the container (no docker socket there)
 docker logs node-red-dev
@@ -123,8 +123,8 @@ docker logs node-red-dev
 
 Container facts (from `Dockerfile`, `entrypoint.sh`, `compose.yml`):
 
-- The repo is mounted at `/data/node-red-node-red-python-tasks` and symlinked to
-  `/data/node_modules/node-red-python-tasks`; host edits are live in the container.
+- The repo is mounted at `/data/node-red-pixi-tasks` and symlinked to
+  `/data/node_modules/@hyamanieu/node-red-pixi-tasks`; host edits are live in the container.
 - `HOME=/data`; Node-RED's userDir is `/data`; the flows file is `/data/flows.json`
   (the base image sets `ENV FLOWS=flows.json` and `entrypoint.sh` passes it as the CLI arg,
   so `settings.flowFile === "flows.json"`).
@@ -201,7 +201,7 @@ Sources: `@node-red/registry/lib/util.js`, `@node-red/runtime/lib/index.js`,
 - `pixi-run` uses `pixi run -e <env> -x <command> [args...]` so the command is executed
   directly, not resolved as a pixi task.
 - To check a workspace manually:
-  `docker compose exec node-red bash -c 'cd /data/.node-red-pixi/workspaces/<name> && PYTHONPATH=/data/node-red-node-red-python-tasks/python pixi run -e default python -m nrpyrun_worker'`
+  `docker compose exec node-red bash -c 'cd /data/.node-red-pixi/workspaces/<name> && PYTHONPATH=/data/node-red-pixi-tasks/python pixi run -e default python -m nrpyrun_worker'`
   should print `{"op": "ready", "protocol": 1, "python": "..."}`.
 
 ## What this project is
@@ -225,22 +225,26 @@ When a brief and this file disagree, this file wins on conventions; the brief wi
 
 ## Positioning rule
 
-The user-facing value proposition is "Python in your flows, anywhere, without a rewrite". The
-environment manager (pixi) is an implementation detail: end users must not *need* to know it is
-there, but they *may* — do not hide it from anyone who looks.
+The user-facing value proposition is "Python in your flows, anywhere, without a rewrite", plus "or
+anything else pixi can install, Rust included". pixi is named openly: in the tagline, in installation,
+in the nodes' own names, and in any prose where the word earns its place. What stays binding is the
+narrower claim: a user who has never heard of pixi must still reach a working Python flow, so no
+design may require understanding the environment manager to get there.
 
-- The package and the environment-facing nodes are named after pixi (`@hyamanieu/node-red-pixi-tasks`,
-  `pixi-workspace`, `pixi-run`), because the abstraction being sold is the *environment*, not the
-  language. `python-function` keeps its name: it is the node that is about Python, and the worker,
-  its parallel modes and the editor exist for Python only.
+- The package and all node labels are named after pixi (`@hyamanieu/node-red-pixi-tasks`, **pixi
+  workspace**, **pixi python**, **pixi run**, **pixi code**, **pixi source files**), because the
+  abstraction being sold is the *environment*, not the language. Palette labels carry no dash and are
+  set with `paletteLabel`; the type ids keep the dashed form (`pixi-workspace`, `python-function`, …)
+  so existing flows do not break. `python-function` is the type that is about Python specifically:
+  the worker, its parallel modes and the function editor exist for Python only.
 - Python stays the focus. Do not grow a second language into the function node, the worker or the
   protocol. A non-Python environment is supported through the manifest plus **worker mode**
   `deactivated`, and runs through `pixi-run` like any other CLI: no worker, no function node, no new
   protocol.
 - A field whose value is literally a path to a `pixi.toml` may name the file. Documentation prose
-  (README, docs) may name pixi wherever it aids understanding — e.g. the "how it works" section and
-  installation prerequisites. Do not scrub the word out of explanatory text; the requirement is only
-  that it is never load-bearing for using the package.
+  (README, docs) may name pixi wherever it aids understanding. Do not scrub the word out of
+  explanatory text, and do not wrap it in euphemisms: the requirement is that using a Python flow
+  never depends on knowing it.
 - Code, comments, internal identifiers and `docs/agent/` may name pixi freely.
 - A user who has never heard of pixi must still be able to reach a working Python flow: the Pixi
   name must never be the reason they cannot.

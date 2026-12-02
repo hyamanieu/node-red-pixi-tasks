@@ -12,7 +12,7 @@
         "type": "comment",
         "z": "tab-pysrc",
         "name": "Python modules kept in the flow",
-        "info": "- Two 'pixi code' nodes hold two files, each written into the workspace's src folder by the same 'pixi source files' node. They are independent: trigger them in any order, or fan them in.\n - The 'py-env' workspace (configuration sidebar) has a normal Python worker; source files do not need one, they are written straight into the folder.\n - 'pixi run python src/report.py' executes the script, which imports the module next to it. A fresh process each time, so edits to the code nodes take effect on the next message.\n - A 'python function' node can use the same modules with 'import sys; sys.path.insert(0, \"src\")' in its function body, but the worker imports a module once and keeps it: edit the code node and redeploy before calling it again.",
+        "info": "- Two 'pixi code' nodes hold two files, each written into the workspace's src folder by the same 'pixi source files' node. They are independent: trigger them in any order, or fan them in.\n - The 'py-env' workspace (configuration sidebar) has a normal Python worker; source files do not need one, they are written straight into the folder.\n - 'pixi run python src/report.py' executes the script, which imports the module next to it. A fresh process each time, so edits to the code nodes take effect on the next message.\n - A 'pixi python' node can use the same modules with 'import sys; sys.path.insert(0, \"src\")' in its function body, but the worker imports a module once and keeps it: edit the code node and redeploy before calling it again.",
         "x": 120,
         "y": 40,
         "w": 660,

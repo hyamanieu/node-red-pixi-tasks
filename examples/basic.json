@@ -12,7 +12,7 @@
         "type": "comment",
         "z": "tab-1",
         "name": "Python Functions Demo",
-        "info": " - inject a number, python-function doubles it\n - inject an array, toolz counts words\n - pixi-run runs a one-liner script. The 'Local Python' workspace (see the configuration sidebar) provides the Python environment.",
+        "info": " - inject a number, pixi python doubles it\n - inject an array, toolz counts words\n - pixi run runs a one-liner script. The 'Local Python' workspace (see the configuration sidebar) provides the Python environment.",
         "x": 120,
         "y": 60,
         "wires": []

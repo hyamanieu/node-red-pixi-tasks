@@ -298,7 +298,7 @@
                 showMode(useManifest);
             });
 
-            // The expand button mirrors the python-function dialog: the same
+            // The expand button mirrors the pixi python dialog: the same
             // editor, full screen, value copied back with the cursor preserved
             RED.popover.tooltip($('#pixi-workspace-manifest-expand'), RED._('node-red:common.label.expand'));
             $('#pixi-workspace-manifest-expand').on('click', function(e) {
@@ -400,7 +400,7 @@
             <option value="sequential">sequential</option>
             <option value="deactivated">deactivated</option>
         </select>
-        <div class="form-tip">How Python functions are executed: auto, threads, processes, sequential or deactivated. Pick <b>deactivated</b> for an environment with no Python interpreter (a Rust-only workspace): no worker is started, and only pixi-run nodes can use it.</div>
+        <div class="form-tip">How Python functions are executed: auto, threads, processes, sequential or deactivated. Pick <b>deactivated</b> for an environment with no Python interpreter (a Rust-only workspace): no worker is started, and only pixi run nodes can use it.</div>
     </div>
 </script>
 
@@ -420,12 +420,12 @@
         <li><b>threads</b>: calls run on a pool of threads inside the worker. Gives real parallelism only on no-GIL builds; with the GIL active, threads take turns, so CPU-bound calls do not speed up, but I/O-bound calls (network, disk, sleeps) still overlap.</li>
         <li><b>processes</b>: calls run in a pool of separate Python processes. CPU-bound calls run in parallel even with the GIL, at the cost of copying the payload and result between processes, one interpreter per process in memory, and no shared state between calls.</li>
         <li><b>sequential</b>: every call runs one after another in the worker itself. Lowest latency per call and all calls share the same state, but one slow call blocks all the others.</li>
-        <li><b>deactivated</b>: no worker process at all. The environment is installed and <b>pixi-run</b> nodes can use it; <b>python-function</b> nodes report an error. Use this for a workspace whose environment has no Python interpreter, such as a Rust-only one.</li>
+        <li><b>deactivated</b>: no worker process at all. The environment is installed and <b>pixi run</b> nodes can use it; <b>pixi python</b> nodes report an error. Use this for a workspace whose environment has no Python interpreter, such as a Rust-only one.</li>
     </ul>
     <p>For best parallel performance, use a no-GIL Python by depending on <code>python-freethreading</code> (e.g. <code>python-freethreading=3.15</code>) instead of <code>python</code>: with <b>auto</b>, such a workspace runs on threads, which parallelize CPU-bound work without the per-call copying of processes.</p>
     <p><b>Note:</b> in <code>processes</code> mode the message payload and the function result must be picklable to cross into a pool process. Payloads are currently plain JSON, so they always are, but this may change in the future.</p>
     <h3>Other languages</h3>
     <p>Python is what this package is for, and the worker and its parallel modes exist for it. The environment itself is a general pixi environment, though, so a compiled language does not need anything new: depend on <code>rust</code> in the workspace's manifest, set <b>Worker mode</b> to <b>deactivated</b>, and put the crate together with <b>pixi code</b> and <b>pixi source files</b>, then build and run it with a <b>pixi run</b> node.</p>
-    <p>A workspace can serve both at once: list <code>python</code> and <code>rust</code> in the same manifest, keep the worker active, call Python with <b>python function</b> and the compiled program with <b>pixi run</b>. Because the environment is locked and reproducible, the same workspace can later move to a container or a remote machine without touching the flow.</p>
-    <p><b>Note:</b> This is a configuration node. It will not appear as a node in your flows but can be referenced by python function, pixi run and pixi source files nodes.</p>
+    <p>A workspace can serve both at once: list <code>python</code> and <code>rust</code> in the same manifest, keep the worker active, call Python with <b>pixi python</b> and the compiled program with <b>pixi run</b>. Because the environment is locked and reproducible, the same workspace can later move to a container or a remote machine without touching the flow.</p>
+    <p><b>Note:</b> This is a configuration node. It will not appear as a node in your flows but can be referenced by pixi python, pixi run and pixi source files nodes.</p>
 </script>
