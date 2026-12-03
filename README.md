@@ -72,7 +72,7 @@ Or from the repository:
 
 ```bash
 cd ~/.node-red
-npm install github:hyamanieu/node-red-pixi-tasks
+npm install github:hyamanieu/node-red-pixi-tasks # `--allow-git all` for npm >= v12
 ```
 
 Restart Node-RED: the five nodes appear in the palette under the `pixi` category.
@@ -106,6 +106,9 @@ curl -fsSL https://pixi.sh/install.sh | sh
 
 Either way, restart Node-RED afterwards. The bootstrap needs network access and `curl`; managing
 pixi yourself with `--ignore-scripts` works too. Nothing else in the package downloads anything.
+
+One exception is worth knowing, because it makes the npm warning misleading. Installing from the
+repository (`npm install github:hyamanieu/node-red-pixi-tasks`) bootstraps pixi even on npm 12. This bug has been reported [here](https://github.com/npm/cli/issues/10305).
 
 ### Running on Alpine
 
