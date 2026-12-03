@@ -41,7 +41,7 @@ instance with the package's nodes available in the palette, ready for implementa
 
 - A `compose.yml` at the repository root
 - Uses official Node-RED Docker image with a fixed version yet latest node 22 (nodered/node-red:4.1.15-22). No `latest` even if provided in the example below.
-- Fix pixi home, and version, an don't add to path: `wget -qO- https://pixi.sh/install.sh | PIXI_HOME=/usr/src/node-red/.pixi PIXI_VERSION=/v0.81.0 PIXI_NO_PATH_UPDATE=1 sh`
+- Fix pixi home, and version, an don't add to path: `wget -qO- https://pixi.sh/install.sh | PIXI_HOME=/usr/src/node-red/.pixi PIXI_VERSION=/v0.85.0 PIXI_NO_PATH_UPDATE=1 sh`
 - Pixi should be added as a preinstall script in package.json so that the default "phase 1" setup works out of the box both in production and in dev environement
 - Maps the repository directory into the container at the appropriate location for development
 - Exposes Node-RED port (default 1880) to the host

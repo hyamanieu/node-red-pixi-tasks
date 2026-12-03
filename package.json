@@ -30,7 +30,7 @@
     "examples/"
   ],
   "scripts": {
-    "preinstall": "curl -fsSL https://pixi.sh/install.sh | PIXI_HOME=\"${PIXI_HOME:-$HOME/.pixi}\" PIXI_VERSION=v0.81.0 PIXI_NO_PATH_UPDATE=1 sh",
+    "preinstall": "curl -fsSL https://pixi.sh/install.sh | PIXI_HOME=\"${PIXI_HOME:-$HOME/.pixi}\" PIXI_VERSION=v0.85.0 PIXI_NO_PATH_UPDATE=1 sh",
     "test": "mocha test/**/*_spec.js && node scripts/run-python-tests.js"
   },
   "node-red": {

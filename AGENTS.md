@@ -71,7 +71,7 @@ docker compose down
 
 The `compose.yml` file uses a custom Docker image (built from `Dockerfile`) that includes:
 - Node-RED 5
-- pixi v0.81.0 installed at `/usr/src/node-red/.pixi`
+- pixi v0.85.0 installed at `/usr/src/node-red/.pixi`
 - The `node-red-pixi-tasks` package installed in development mode
 - The repository mounted as a volume at `/data/node-red-pixi-tasks` for live code changes
 
@@ -128,7 +128,7 @@ Container facts (from `Dockerfile`, `entrypoint.sh`, `compose.yml`):
 - `HOME=/data`; Node-RED's userDir is `/data`; the flows file is `/data/flows.json`
   (the base image sets `ENV FLOWS=flows.json` and `entrypoint.sh` passes it as the CLI arg,
   so `settings.flowFile === "flows.json"`).
-- pixi is at `/usr/src/node-red/.pixi/bin/pixi` (`PIXI_HOME`), already on PATH; version v0.81.0.
+- pixi is at `/usr/src/node-red/.pixi/bin/pixi` (`PIXI_HOME`), already on PATH; version v0.85.0.
 - Node-RED's own source is readable at `/usr/src/node-red/node_modules/@node-red/...` — grep it
   to answer runtime questions instead of guessing (see the facts below, already verified there).
 - Managed workspaces live in `/data/.node-red-pixi/workspaces`
@@ -189,7 +189,7 @@ Sources: `@node-red/registry/lib/util.js`, `@node-red/runtime/lib/index.js`,
   `removed` is true only when the user deleted the node, false on redeploy/shutdown. Use it to
   run destructive cleanup only on real deletion.
 
-## pixi CLI gotchas (verified with pixi v0.81.0 in the container)
+## pixi CLI gotchas (verified with pixi v0.85.0 in the container)
 
 `pixi run --help` shows pixi owns the flags *before* the command: `-e/--environment`,
 `-m/--manifest-path`, `-x/--executable`. Therefore:
