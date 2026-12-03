@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const WorkerManager = require('../lib/worker');
 const ProjectManager = require('../lib/project-manager');
+const { isPixiAvailable, missingPixiMessage } = require('../lib/pixi');
 
 module.exports = function(RED) {
     // Node modules are loaded before Node-RED reads the flows, so this is the
@@ -19,6 +20,20 @@ module.exports = function(RED) {
         }
     } catch (err) {
         console.warn(`[pixi-workspace] Could not reconcile environments with the flow file: ${err.message}`);
+    }
+
+    // The nodes need pixi to build environments, and npm does not always run
+    // the package's install script: npm 12 blocks dependency scripts unless the
+    // user allowlists them, and --ignore-scripts always does. So a successful
+    // install can still leave a host without pixi. Say so once at startup,
+    // which is where an operator installing from the palette looks.
+    if (!isPixiAvailable()) {
+        const message = `[pixi-workspace] ${missingPixiMessage()}`;
+        if (RED.log && typeof RED.log.warn === 'function') {
+            RED.log.warn(message);
+        } else {
+            console.warn(message);
+        }
     }
 
     /**

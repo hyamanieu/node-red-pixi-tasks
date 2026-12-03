@@ -957,4 +957,78 @@ describe('ProjectManager', function() {
             expect(fs.readdirSync(rootDir)).to.have.lengthOf(0);
         });
     });
+
+    describe('pixi not installed', function() {
+        // The state npm leaves behind when it does not run the package's
+        // install script: the package is installed, pixi is not.
+        let emptyHome;
+        let emptyBin;
+        let savedHome;
+        let savedPixiHome;
+        let savedPath;
+
+        beforeEach(function() {
+            emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'project-manager-no-pixi-home-'));
+            emptyBin = fs.mkdtempSync(path.join(os.tmpdir(), 'project-manager-no-pixi-bin-'));
+            savedHome = process.env.HOME;
+            savedPixiHome = process.env.PIXI_HOME;
+            savedPath = process.env.PATH;
+            process.env.HOME = emptyHome;
+            delete process.env.PIXI_HOME;
+            process.env.PATH = emptyBin;
+        });
+
+        afterEach(function() {
+            if (savedHome === undefined) {
+                delete process.env.HOME;
+            } else {
+                process.env.HOME = savedHome;
+            }
+            if (savedPixiHome === undefined) {
+                delete process.env.PIXI_HOME;
+            } else {
+                process.env.PIXI_HOME = savedPixiHome;
+            }
+            if (savedPath === undefined) {
+                delete process.env.PATH;
+            } else {
+                process.env.PATH = savedPath;
+            }
+            fs.rmSync(emptyHome, { recursive: true, force: true });
+            fs.rmSync(emptyBin, { recursive: true, force: true });
+        });
+
+        it('says pixi is missing instead of reporting a spawn error', async function() {
+            let rejected = null;
+            try {
+                await ProjectManager.runPixi(['init', 'probe'], rootDir);
+            } catch (err) {
+                rejected = err;
+            }
+
+            expect(rejected).to.not.be.null;
+            expect(rejected.message).to.include('pixi was not found');
+            expect(rejected.message).to.include('pixi.sh/install.sh');
+            expect(rejected.message).to.not.include('spawn pixi ENOENT');
+        });
+    });
+
+    it('does not mistake a missing working directory for a missing pixi', async function() {
+        // A missing cwd reports ENOENT too; that is an install problem, not an
+        // absent pixi, so it keeps the command in the message
+        if (!pixiAvailable) {
+            this.skip();
+        }
+        const missingDir = path.join(rootDir, 'does-not-exist');
+
+        let rejected = null;
+        try {
+            await ProjectManager.runPixi(['init', 'probe'], missingDir);
+        } catch (err) {
+            rejected = err;
+        }
+
+        expect(rejected).to.not.be.null;
+        expect(rejected.message).to.include('Failed to run pixi init');
+    });
 });

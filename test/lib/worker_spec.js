@@ -5,6 +5,7 @@ const chai = require('chai');
 const expect = chai.expect;
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 describe('WorkerManager', function() {
     const testProjectDir = path.join(__dirname, '..', 'fixtures', 'pixi-project');
@@ -248,9 +249,8 @@ pm = "pip"
         it('should process ready messages', function(done) {
             const manager = new WorkerManager({ projectDir: testProjectDir });
             
-            // listeners are called as listener(event, ...args)
-            manager.once('ready', (event, message) => {
-                expect(event).to.equal('ready');
+            // a once listener gets its own event's arguments, not the event name
+            manager.once('ready', (message) => {
                 expect(message).to.deep.equal({
                     op: 'ready',
                     protocol: 1,
@@ -260,6 +260,18 @@ pm = "pip"
             });
 
             manager.protocol.processIncoming('{"op":"ready","protocol":1,"python":"3.12.3"}\n');
+        });
+
+        it('should not fire a once listener for another event', function() {
+            const manager = new WorkerManager({ projectDir: testProjectDir });
+            let called = 0;
+
+            manager.once('ready', () => {
+                called++;
+            });
+            manager.notifyListeners('error', new Error('spawn failed'));
+
+            expect(called).to.equal(0);
         });
 
         it('should process error responses', function(done) {
@@ -304,6 +316,93 @@ pm = "pip"
             // Process success response
             const successResponse = `{"id":"${requestId}","ok":true,"result":{"output":"result"}}\n`;
             manager.protocol.processIncoming(successResponse);
+        });
+    });
+
+    describe('missing pixi', function() {
+        // npm does not always run the package's install script (npm 12 blocks
+        // dependency scripts unless allowlisted), so a host can have the nodes
+        // and no pixi. That is a permanent condition: retrying with backoff
+        // would loop for the lifetime of a gateway.
+        let emptyHome;
+        let emptyBin;
+        let savedHome;
+        let savedPixiHome;
+        let savedPath;
+
+        beforeEach(function() {
+            emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'worker-no-pixi-home-'));
+            emptyBin = fs.mkdtempSync(path.join(os.tmpdir(), 'worker-no-pixi-bin-'));
+            savedHome = process.env.HOME;
+            savedPixiHome = process.env.PIXI_HOME;
+            savedPath = process.env.PATH;
+            process.env.HOME = emptyHome;
+            delete process.env.PIXI_HOME;
+            process.env.PATH = emptyBin;
+        });
+
+        afterEach(function() {
+            if (savedHome === undefined) {
+                delete process.env.HOME;
+            } else {
+                process.env.HOME = savedHome;
+            }
+            if (savedPixiHome === undefined) {
+                delete process.env.PIXI_HOME;
+            } else {
+                process.env.PIXI_HOME = savedPixiHome;
+            }
+            if (savedPath === undefined) {
+                delete process.env.PATH;
+            } else {
+                process.env.PATH = savedPath;
+            }
+            fs.rmSync(emptyHome, { recursive: true, force: true });
+            fs.rmSync(emptyBin, { recursive: true, force: true });
+        });
+
+        it('reports how to install pixi instead of scheduling restarts', function() {
+            const manager = new WorkerManager({ projectDir: testProjectDir, startupTimeout: 5000 });
+            manager.status = 'starting';
+
+            const err = new Error('spawn pixi ENOENT');
+            err.code = 'ENOENT';
+            manager.handleProcessError(err);
+
+            expect(manager.status).to.equal('error');
+            expect(manager.backoffTimer).to.be.null;
+            expect(manager.restartCount).to.equal(0);
+            expect(manager.error.message).to.include('pixi.sh/install.sh');
+        });
+
+        it('rejects start() with the install instruction', async function() {
+            const manager = new WorkerManager({ projectDir: testProjectDir, startupTimeout: 5000 });
+
+            let rejected = null;
+            try {
+                await manager.start();
+            } catch (err) {
+                rejected = err;
+            }
+
+            expect(rejected).to.not.be.null;
+            expect(rejected.message).to.include('pixi was not found');
+            expect(manager.status).to.equal('error');
+
+            await manager.stop();
+        });
+
+        it('still schedules a restart for errors that are not a missing pixi', async function() {
+            const manager = new WorkerManager({ projectDir: testProjectDir, startupTimeout: 5000 });
+            manager.status = 'starting';
+
+            manager.handleProcessError(new Error('spawn pixi EACCES'));
+
+            expect(manager.status).to.equal('error');
+            expect(manager.backoffTimer).to.not.be.null;
+            expect(manager.restartCount).to.equal(1);
+
+            await manager.stop();
         });
     });
 });
