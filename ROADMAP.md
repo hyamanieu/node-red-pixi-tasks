@@ -10,7 +10,7 @@ to a later phase should be filed as an issue, not implemented early.
 ## Current release
 
 **1.0.0** is the first release, and it closes Phases 0, 1 and 2: the containerised development
-environment, local execution, and the Phase 2 ergonomics. It is not on npm yet; the tag, the publish
+environment, local execution, and the Phase 2 ergonomics. The tag, the publish
 and Phase 3 all start from it. Nothing from a later phase is in 1.0.0.
 
 The package is named after the environment manager rather than the language, and its nodes are

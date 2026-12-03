@@ -302,7 +302,11 @@ design may require understanding the environment manager to get there.
 - `lib/worker.js` spawns and supervises the pixi worker process; `lib/protocol.js` is the
   JSON-lines framing. `lib/pixi.js` resolves the pixi executable once for its three callers:
   `PIXI_HOME` when set, then `~/.pixi/bin/pixi` (where the `preinstall` bootstrap puts it), then
-  bare `pixi` for a host that installed it on `PATH`. `nodes/pixi-python.js` talks to the
+  bare `pixi` for a host that installed it on `PATH`. It also answers whether pixi can be run at
+  all, and words the missing-pixi error so an operator is told how to install it: npm does not
+  always run the `preinstall` (npm 11 warns about `allowScripts`, npm 12 blocks dependency scripts
+  unless allowlisted), so a successful install can leave a host without pixi. `nodes/pixi-python.js`
+  talks to the
   workspace's `WorkerManager`; `nodes/pixi-run.js` never does — it spawns
   `pixi run -e <env> -x <command> [args]` per message and works whether or not a worker runs.
 - Tests: `test/lib/*_spec.js` (set `NODE_RED_PIXI_ENV_DIR` to a fresh tmp dir per test),

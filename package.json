@@ -12,7 +12,7 @@
     "parallel"
   ],
   "license": "MIT",
-  "author": "",
+  "author": "H.-Y. AMANIEU",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hyamanieu/node-red-pixi-tasks.git"
