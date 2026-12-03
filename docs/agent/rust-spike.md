@@ -14,7 +14,7 @@ entry before any of it is implemented (see [ROADMAP.md](../../ROADMAP.md), Phase
 ## What was measured
 
 Everything below ran in the development container (`nodered/node-red:5.0.9-debian`, glibc, x86-64,
-pixi 0.81.0), against a throwaway workspace built exactly the way the node's TOML mode builds one:
+pixi 0.85.0), against a throwaway workspace built exactly the way the node's TOML mode builds one:
 `mkdir`, write `pixi.toml`, `pixi install` — no `pixi init`, no `pixi add`.
 
 The workspace manifest, written by hand:

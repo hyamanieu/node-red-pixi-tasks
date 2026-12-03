@@ -71,7 +71,7 @@ docker compose down
 
 The `compose.yml` file uses a custom Docker image (built from `Dockerfile`) that includes:
 - Node-RED 5
-- pixi v0.81.0 installed at `/usr/src/node-red/.pixi`
+- pixi v0.85.0 installed at `/usr/src/node-red/.pixi`
 - The `node-red-pixi-tasks` package installed in development mode
 - The repository mounted as a volume at `/data/node-red-pixi-tasks` for live code changes
 
@@ -128,7 +128,7 @@ Container facts (from `Dockerfile`, `entrypoint.sh`, `compose.yml`):
 - `HOME=/data`; Node-RED's userDir is `/data`; the flows file is `/data/flows.json`
   (the base image sets `ENV FLOWS=flows.json` and `entrypoint.sh` passes it as the CLI arg,
   so `settings.flowFile === "flows.json"`).
-- pixi is at `/usr/src/node-red/.pixi/bin/pixi` (`PIXI_HOME`), already on PATH; version v0.81.0.
+- pixi is at `/usr/src/node-red/.pixi/bin/pixi` (`PIXI_HOME`), already on PATH; version v0.85.0.
 - Node-RED's own source is readable at `/usr/src/node-red/node_modules/@node-red/...` — grep it
   to answer runtime questions instead of guessing (see the facts below, already verified there).
 - Managed workspaces live in `/data/.node-red-pixi/workspaces`
@@ -189,7 +189,7 @@ Sources: `@node-red/registry/lib/util.js`, `@node-red/runtime/lib/index.js`,
   `removed` is true only when the user deleted the node, false on redeploy/shutdown. Use it to
   run destructive cleanup only on real deletion.
 
-## pixi CLI gotchas (verified with pixi v0.81.0 in the container)
+## pixi CLI gotchas (verified with pixi v0.85.0 in the container)
 
 `pixi run --help` shows pixi owns the flags *before* the command: `-e/--environment`,
 `-m/--manifest-path`, `-x/--executable`. Therefore:
@@ -262,6 +262,9 @@ design may require understanding the environment manager to get there.
   stack a second item onto a branch that already carries one: create the branch before the first
   commit of the new item, and keep the finished item's branch history clean.
 - **Commits:** logical units, meaningful messages. Do not squash an entire task into one commit.
+- **Releases:** `npm version <bump>` from `main`, so the tag and the `package.json` version move
+  together. The README version badge is the shields.io npm badge, so the README holds no version of
+  its own — do not add a static one.
 - **Style:** match the surrounding code. No reformatting of files you are not otherwise changing.
 
 ## Package internals map
@@ -302,7 +305,11 @@ design may require understanding the environment manager to get there.
 - `lib/worker.js` spawns and supervises the pixi worker process; `lib/protocol.js` is the
   JSON-lines framing. `lib/pixi.js` resolves the pixi executable once for its three callers:
   `PIXI_HOME` when set, then `~/.pixi/bin/pixi` (where the `preinstall` bootstrap puts it), then
-  bare `pixi` for a host that installed it on `PATH`. `nodes/pixi-python.js` talks to the
+  bare `pixi` for a host that installed it on `PATH`. It also answers whether pixi can be run at
+  all, and words the missing-pixi error so an operator is told how to install it: npm does not
+  always run the `preinstall` (npm 11 warns about `allowScripts`, npm 12 blocks dependency scripts
+  unless allowlisted), so a successful install can leave a host without pixi. `nodes/pixi-python.js`
+  talks to the
   workspace's `WorkerManager`; `nodes/pixi-run.js` never does — it spawns
   `pixi run -e <env> -x <command> [args]` per message and works whether or not a worker runs.
 - Tests: `test/lib/*_spec.js` (set `NODE_RED_PIXI_ENV_DIR` to a fresh tmp dir per test),

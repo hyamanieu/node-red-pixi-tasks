@@ -1,5 +1,6 @@
 # node-red-pixi-tasks
 
+[![npm version](https://img.shields.io/npm/v/@hyamanieu/node-red-pixi-tasks.svg?label=npm%20version)](https://www.npmjs.com/package/@hyamanieu/node-red-pixi-tasks)
 [![CI](https://github.com/hyamanieu/node-red-pixi-tasks/actions/workflows/ci.yml/badge.svg)](https://github.com/hyamanieu/node-red-pixi-tasks/actions/workflows/ci.yml)
 [![Node-RED](https://img.shields.io/badge/Node--RED-4%20to%205-red.svg)](#installation)
 [![Node.js](https://img.shields.io/badge/Node.js-20%20to%2024-green.svg)](#installation)
@@ -9,30 +10,30 @@
 **Call Python from your Node-RED flows, on this machine, in a container or on a cloud GPU,
 without changing the flow. Or any compiled language [pixi](https://pixi.prefix.dev/) supports, like Rust.**
 
-> **Status: 1.0.0, the first release.** Phases 0 to 2 are complete. The package is not on npm yet;
-> until it is, install it from this repository (see [Installation](#installation)). Phase 3
+> **Status: v1, the first release.** Phases 0 to 2 are complete. Phase 3
 > (container execution) is next; see [ROADMAP.md](./ROADMAP.md) for the plan.
 
-- [node-red-pixi-tasks](#node-red-pixi-tasks)
-  - [The idea](#the-idea)
-  - [What you get over an `exec` node](#what-you-get-over-an-exec-node)
-  - [The nodes](#the-nodes)
-    - [pixi workspace](#pixi-workspace)
-    - [pixi python](#pixi-python)
-    - [pixi run](#pixi-run)
-    - [pixi code](#pixi-code)
-    - [pixi source files](#pixi-source-files)
-  - [Rust, and other compiled languages](#rust-and-other-compiled-languages)
-    - [A Rust workspace, end to end](#a-rust-workspace-end-to-end)
-  - [Design principles](#design-principles)
-  - [Non-goals](#non-goals)
-  - [Related work](#related-work)
-  - [Installation](#installation)
-  - [Developer setup](#developer-setup)
-    - [Running the unit tests](#running-the-unit-tests)
-  - [Examples](#examples)
-  - [Contributing](#contributing)
-  - [Licence](#licence)
+- [The idea](#the-idea)
+- [Installation](#installation)
+  - [pixi and npm install scripts](#pixi-and-npm-install-scripts)
+  - [Running on Alpine](#running-on-alpine)
+- [The nodes](#the-nodes)
+  - [pixi workspace](#pixi-workspace)
+  - [pixi python](#pixi-python)
+  - [pixi run](#pixi-run)
+  - [pixi code](#pixi-code)
+  - [pixi source files](#pixi-source-files)
+- [Rust, and other compiled languages](#rust-and-other-compiled-languages)
+  - [A Rust workspace, end to end](#a-rust-workspace-end-to-end)
+- [Design principles](#design-principles)
+- [What you get over an `exec` node](#what-you-get-over-an-exec-node)
+- [Non-goals](#non-goals)
+- [Related work](#related-work)
+- [Developer setup](#developer-setup)
+  - [Running the unit tests](#running-the-unit-tests)
+- [Examples](#examples)
+- [Contributing](#contributing)
+- [Licence](#licence)
 
 Roadmap status:
 
@@ -60,31 +61,62 @@ something you can put in production:
 
 You write a normal Python function. The node calls it. The return value comes out of the node.
 Exceptions become Node-RED errors you can handle with a `catch` node.
+## Installation
 
-## What you get over an `exec` node
+Install it from npm:
+```bash
+cd ~/.node-red
+npm install @hyamanieu/node-red-pixi-tasks
+```
 
-The Python process stays alive between messages, so you pay for interpreter start-up and imports
-once, not on every message. `exec` costs hundreds of milliseconds to several seconds per call; that
-is fine once an hour and unusable at 10 Hz.
+Or from the repository:
 
-Your flow depends on a specific set of Python packages, including the compiled ones whose
-system-level dependencies break when you move between a laptop, a factory gateway and a server.
-This package pins all of that behind the scenes, so an environment that works here works there.
+```bash
+cd ~/.node-red
+npm install github:hyamanieu/node-red-pixi-tasks # `--allow-git all` for npm >= v12
+```
 
-When a function outgrows the machine running Node-RED, you change where the environment runs, not
-the flow:
+Restart Node-RED: the five nodes appear in the palette under the `pixi` category.
 
-| Where the code runs | Good for |
-| --- | --- |
-| The Node-RED host | The common case: fast, low-latency, no extra infrastructure |
-| A container | Isolation, resource limits, heavy dependency trees |
-| A cloud machine, on demand | Jobs needing a GPU or far more RAM than your gateway has |
+Supported: Node-RED 4.1 to 5, Node.js 20 to 24, Python 3.12 to 3.15 on Linux x86-64. Every
+combination in that list runs in CI on each push, and the badge at the top of this page reports the
+result.
 
-The node, the wiring and the Python function stay the same; only the environment's configuration
-changes.
+[pixi](https://pixi.sh/latest/#installation) is the package manager that builds each node's
+environment, in a folder of its own. It is a single static binary with no dependencies of its own.
+The nodes look for `PIXI_HOME` first, then `~/.pixi`, then `pixi` on `PATH`.
 
-Arguments and return values are converted at the boundary, so you are not serialising to a command
-line and parsing stdout by hand.
+### pixi and npm install scripts
+
+The package installs pixi into `~/.pixi` during `npm install`, with an install script. npm does not
+always run those: since 11.16 it asks you to allow them, and npm 12 does not run them at all unless
+you do. That install still succeeds, so a host can end up with the nodes but no pixi.
+
+If your install printed a warning about `allowScripts`, or you installed from the palette (Manage
+palette) and the nodes report that pixi was not found, do one of these:
+
+```bash
+# let npm run the package's install script, then rerun it
+npm install-scripts approve @hyamanieu/node-red-pixi-tasks && npm rebuild
+```
+
+```bash
+# or install pixi directly; no npm involved, no allowlist to maintain
+curl -fsSL https://pixi.sh/install.sh | sh
+```
+
+Either way, restart Node-RED afterwards. The bootstrap needs network access and `curl`; managing
+pixi yourself with `--ignore-scripts` works too. Nothing else in the package downloads anything.
+
+One exception is worth knowing, because it makes the npm warning misleading. Installing from the
+repository (`npm install github:hyamanieu/node-red-pixi-tasks`) bootstraps pixi even on npm 12. This bug has been reported [here](https://github.com/npm/cli/issues/10305).
+
+### Running on Alpine
+
+The Node-RED base Docker image runs on Alpine, which uses musl rather than glibc. On that
+image, installing Python 3.14 or later, or using libraries with C-compiled code such as `numpy`,
+fails.
+
 
 ## The nodes
 
@@ -275,6 +307,31 @@ crates.io.
    silently at 03:00.
 4. No JavaScript required. You write Python. The Node-RED side is configuration.
 
+## What you get over an `exec` node
+
+The Python process stays alive between messages, so you pay for interpreter start-up and imports
+once, not on every message. `exec` costs hundreds of milliseconds to several seconds per call; that
+is fine once an hour and unusable at 10 Hz.
+
+Your flow depends on a specific set of Python packages, including the compiled ones whose
+system-level dependencies break when you move between a laptop, a factory gateway and a server.
+This package pins all of that behind the scenes, so an environment that works here works there.
+
+When a function outgrows the machine running Node-RED, you change where the environment runs, not
+the flow:
+
+| Where the code runs | Good for |
+| --- | --- |
+| The Node-RED host | The common case: fast, low-latency, no extra infrastructure |
+| A container | Isolation, resource limits, heavy dependency trees |
+| A cloud machine, on demand | Jobs needing a GPU or far more RAM than your gateway has |
+
+The node, the wiring and the Python function stay the same; only the environment's configuration
+changes.
+
+Arguments and return values are converted at the boundary, so you are not serialising to a command
+line and parsing stdout by hand.
+
 ## Non-goals
 
 - Replacing Node-RED's `function` node for ordinary message munging.
@@ -290,32 +347,6 @@ process alive. They rely on `venv`/`pip`, so environments are only as reproducib
 land on, and none offer a path to running the same function on other hardware. If those packages
 already meet your needs, use them: they are older and have seen far more use than this one.
 
-## Installation
-
-The package is not on npm yet, so install it from this repository:
-
-```bash
-cd ~/.node-red
-npm install github:hyamanieu/node-red-pixi-tasks
-```
-
-Restart Node-RED: the five nodes appear in the palette under the `pixi` category. Once the package is
-published, `npm install @hyamanieu/node-red-pixi-tasks` replaces that command.
-
-Supported: Node-RED 4.1 to 5, Node.js 20 to 24, Python 3.12 to 3.15 on Linux x86-64. Every
-combination in that list runs in CI on each push, and the badge at the top of this page reports the
-result.
-
-[pixi](https://pixi.sh/latest/#installation) is the package manager that builds each node's
-environment, in a folder of its own. It is installed automatically during `npm install`, into
-`~/.pixi`. It is a single static binary with no dependencies of its own. Set `PIXI_HOME` to put it
-somewhere else, or to point at an installation you already have. The bootstrap step needs network
-access and `curl`; if you install with `--ignore-scripts`, or you would rather manage pixi yourself,
-that works too. The nodes look for `PIXI_HOME` first, then `~/.pixi`, then `pixi` on `PATH`.
-
-*Note:* the Node-RED base Docker image runs on Alpine, which uses musl rather than glibc. On that
-image, installing Python 3.14 or later, or using libraries with C-compiled code such as `numpy`,
-fails.
 
 ## Developer setup
 

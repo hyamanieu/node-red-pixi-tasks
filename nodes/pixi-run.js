@@ -3,7 +3,7 @@
 
 const childProcess = require('child_process');
 const path = require('path');
-const { resolvePixiPath } = require('../lib/pixi');
+const { resolvePixiPath, isPixiAvailable, missingPixiMessage, isMissingExecutable } = require('../lib/pixi');
 
 /**
  * Summarise a command's stderr for an error message
@@ -271,7 +271,11 @@ module.exports = function(RED) {
             }
 
             if (!timedOut) {
-                node.error(err, msg);
+                // A spawn failure is the one error that never reaches stderr,
+                // so say which executable is missing rather than "spawn ENOENT"
+                node.error(isMissingExecutable(err) && !isPixiAvailable()
+                    ? new Error(missingPixiMessage(pixiPath))
+                    : err, msg);
                 node.nodeStatus = 'error';
                 node.updateStatus();
             }
