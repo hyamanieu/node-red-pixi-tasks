@@ -1,4 +1,4 @@
-// Test suite for nodes/python-workspace.js
+// Test suite for nodes/pixi-workspace.js
 
 const chai = require('chai');
 const expect = chai.expect;
@@ -8,9 +8,9 @@ const os = require('os');
 
 const ProjectManager = require('../../lib/project-manager');
 const WorkerManager = require('../../lib/worker');
-const workspaceNodeModule = require('../../nodes/python-workspace');
+const workspaceNodeModule = require('../../nodes/pixi-workspace');
 
-describe('python-workspace node', function() {
+describe('pixi-workspace node', function() {
     let rootDir;
     let savedEnvDir;
     let constructors;
@@ -121,19 +121,58 @@ describe('python-workspace node', function() {
 
     beforeEach(function() {
         rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-node-test-'));
-        savedEnvDir = process.env.NODE_RED_PYTHON_ENV_DIR;
-        process.env.NODE_RED_PYTHON_ENV_DIR = rootDir;
+        savedEnvDir = process.env.NODE_RED_PIXI_ENV_DIR;
+        process.env.NODE_RED_PIXI_ENV_DIR = rootDir;
     });
 
     afterEach(function() {
         ProjectManager.createProject = originalCreateProject;
         WorkerManager.prototype.start = originalStart;
         if (savedEnvDir === undefined) {
-            delete process.env.NODE_RED_PYTHON_ENV_DIR;
+            delete process.env.NODE_RED_PIXI_ENV_DIR;
         } else {
-            process.env.NODE_RED_PYTHON_ENV_DIR = savedEnvDir;
+            process.env.NODE_RED_PIXI_ENV_DIR = savedEnvDir;
         }
         fs.rmSync(rootDir, { recursive: true, force: true });
+    });
+
+    describe('deactivated worker mode', function() {
+        // A workspace with no Python interpreter (a Rust-only environment)
+        // must install its environment and never spawn a worker, otherwise the
+        // failed spawn puts the node in an error/restart loop and pixi-run
+        // nodes refuse to run anything in it
+        it('should install the environment without starting a worker', async function() {
+            const calls = [];
+            stubCreateProject(calls);
+            let startCount = 0;
+            WorkerManager.prototype.start = async function() {
+                startCount++;
+                this.status = 'ready';
+                this.notifyListeners('ready');
+            };
+
+            RED = createMockRED({});
+            workspaceNodeModule(RED);
+            const node = new constructors['pixi-workspace']({
+                id: 'node-rust',
+                name: 'Rust env',
+                definitionMode: 'toml',
+                manifest: '[workspace]\nname = "rust-env"\nchannels = ["conda-forge"]\nplatforms = ["linux-64"]\n\n[dependencies]\nrust = "*"\n',
+                environment: 'default',
+                workerMode: 'deactivated'
+            });
+            await settle(node);
+
+            expect(startCount).to.equal(0);
+            expect(node.workerManager).to.be.null;
+            expect(node.workerStatus).to.equal('ready');
+            // still a valid workspace: pixi-run nodes work in it
+            expect(node.isValid()).to.be.true;
+            expect(node.projectDir).to.equal(path.join(rootDir, 'Rust-env'));
+            expect(calls[0].options.manifest).to.contain('rust = "*"');
+            expect(ProjectManager.readWorkspaceMeta(node.projectDir).workerMode).to.equal('deactivated');
+            expect(node.lastStatus.text).to.equal('Environment ready (no worker)');
+        });
     });
 
     describe('workspace creation', function() {
@@ -144,7 +183,7 @@ describe('python-workspace node', function() {
 
             RED = createMockRED({});
             workspaceNodeModule(RED);
-            const node = new constructors['python-workspace']({
+            const node = new constructors['pixi-workspace']({
                 id: 'node-abc',
                 name: 'My Env',
                 dependencies: 'python=3.12\nnumpy',
@@ -175,7 +214,7 @@ describe('python-workspace node', function() {
 
             RED = createMockRED({});
             workspaceNodeModule(RED);
-            const node = new constructors['python-workspace']({
+            const node = new constructors['pixi-workspace']({
                 id: 'node-empty',
                 name: 'Empty',
                 dependencies: '  \n ',
@@ -207,7 +246,7 @@ describe('python-workspace node', function() {
             stubWorkerStart();
             RED = createMockRED({});
             workspaceNodeModule(RED);
-            const node = new constructors['python-workspace'](Object.assign({
+            const node = new constructors['pixi-workspace'](Object.assign({
                 id: 'node-toml',
                 name: 'Toml Env',
                 environment: 'default'
@@ -223,7 +262,7 @@ describe('python-workspace node', function() {
             RED = createMockRED({});
             workspaceNodeModule(RED);
 
-            const node = new constructors['python-workspace']({
+            const node = new constructors['pixi-workspace']({
                 id: 'node-toml',
                 name: 'Toml Env',
                 definitionMode: 'toml',
@@ -253,7 +292,7 @@ describe('python-workspace node', function() {
             RED = createMockRED({});
             workspaceNodeModule(RED);
 
-            const node = new constructors['python-workspace']({
+            const node = new constructors['pixi-workspace']({
                 id: 'node-blank-toml',
                 name: 'Blank',
                 definitionMode: 'toml',
@@ -298,7 +337,7 @@ describe('python-workspace node', function() {
                 workspaceNodeModule(RED);
 
                 const flows = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
-                const nodes = flows.filter(n => n.type === 'python-workspace');
+                const nodes = flows.filter(n => n.type === 'pixi-workspace');
                 expect(nodes).to.have.lengthOf(1);
                 expect(nodes[0].definitionMode).to.equal('toml');
                 // the manifest comes from the workspace itself, which stays the
@@ -311,7 +350,7 @@ describe('python-workspace node', function() {
     });
 
     describe('manifest endpoint', function() {
-        const ROUTE = '/python-workspaces/manifest';
+        const ROUTE = '/pixi-workspaces/manifest';
 
         it('should return the manifest the workspace already has', async function() {
             const manifest = '[workspace]\nname = "Toml Env"\n\n[dependencies]\npython = "3.12.*"\n';
@@ -349,7 +388,7 @@ describe('python-workspace node', function() {
             stubWorkerStart();
             RED = createMockRED({});
             workspaceNodeModule(RED);
-            const node = new constructors['python-workspace'](Object.assign({
+            const node = new constructors['pixi-workspace'](Object.assign({
                 id: 'node-mode',
                 name: 'Mode Env',
                 dependencies: 'python=3.13',
@@ -404,7 +443,7 @@ describe('python-workspace node', function() {
                 workspaceNodeModule(RED);
 
                 const flows = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
-                const nodes = flows.filter(n => n.type === 'python-workspace');
+                const nodes = flows.filter(n => n.type === 'pixi-workspace');
                 expect(nodes).to.have.lengthOf(1);
                 expect(nodes[0].workerMode).to.equal('processes');
             } finally {
@@ -431,7 +470,7 @@ describe('python-workspace node', function() {
                 workspaceNodeModule(RED);
 
                 const flows = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
-                const nodes = flows.filter(n => n.type === 'python-workspace');
+                const nodes = flows.filter(n => n.type === 'pixi-workspace');
                 expect(nodes).to.have.lengthOf(1);
                 expect(nodes[0].workerMode).to.equal('auto');
             } finally {
@@ -463,7 +502,7 @@ describe('python-workspace node', function() {
                 workspaceNodeModule(RED);
 
                 let flows = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
-                let nodes = flows.filter(n => n.type === 'python-workspace');
+                let nodes = flows.filter(n => n.type === 'pixi-workspace');
                 expect(nodes).to.have.lengthOf(1);
                 expect(nodes[0].id).to.equal('node-old');
                 expect(nodes[0].name).to.equal('restored-env');
@@ -472,7 +511,7 @@ describe('python-workspace node', function() {
                 // loading again must not duplicate the config node
                 workspaceNodeModule(RED);
                 flows = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
-                nodes = flows.filter(n => n.type === 'python-workspace');
+                nodes = flows.filter(n => n.type === 'pixi-workspace');
                 expect(nodes).to.have.lengthOf(1);
             } finally {
                 fs.rmSync(userDir, { recursive: true, force: true });
@@ -493,7 +532,7 @@ describe('python-workspace node', function() {
             const flowsPath = path.join(userDir, 'test-flows.json');
             const original = [
                 { id: 'tab-1', type: 'tab', label: 'Flow 1' },
-                { id: 'node-1', type: 'python-workspace', name: 'my-env', dependencies: 'numpy' }
+                { id: 'node-1', type: 'pixi-workspace', name: 'my-env', dependencies: 'numpy' }
             ];
             fs.writeFileSync(flowsPath, JSON.stringify(original));
 
@@ -513,7 +552,7 @@ describe('python-workspace node', function() {
         function makeNode(id, name) {
             RED = createMockRED({});
             workspaceNodeModule(RED);
-            return new constructors['python-workspace']({
+            return new constructors['pixi-workspace']({
                 id: id,
                 name: name,
                 dependencies: 'numpy',

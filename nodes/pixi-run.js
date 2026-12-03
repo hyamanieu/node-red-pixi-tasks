@@ -1,15 +1,38 @@
-// python-run node - execute Python commands
+// pixi-run node - execute commands inside a workspace's environment
 // Executes commands via pixi run
 
 const childProcess = require('child_process');
 const path = require('path');
+const { resolvePixiPath } = require('../lib/pixi');
+
+/**
+ * Summarise a command's stderr for an error message
+ *
+ * A non-zero exit code on its own is not actionable, and the reason is
+ * normally at the end of stderr: most tools print progress first and the
+ * failure last. Returns '' when there is nothing to add.
+ *
+ * @param {string} stderr - collected stderr of the command
+ * @returns {string} - the last few non-empty lines, capped in length
+ */
+function summariseStderr(stderr) {
+    const lines = String(stderr || '')
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line.length > 0);
+    if (lines.length === 0) {
+        return '';
+    }
+    const tail = lines.slice(-3).join(' | ');
+    return tail.length > 500 ? '...' + tail.slice(-500) : tail;
+}
 
 module.exports = function(RED) {
     /**
-     * Python Run Execution Node
-     * Executes Python commands via pixi run
+     * Run Command Execution Node
+     * Executes commands via pixi run
      */
-    function PythonRunNode(config) {
+    function PixiRunNode(config) {
         RED.nodes.createNode(this, config);
 
         // Store configuration
@@ -17,6 +40,9 @@ module.exports = function(RED) {
         this.workspace = config.workspace || '';
         this.command = config.command || '';
         this.args = config.args || '';
+        // Whether the payload becomes arguments ('append', the default) or only
+        // triggers the command ('ignore')
+        this.payloadMode = config.payloadMode === 'ignore' ? 'ignore' : 'append';
         this.timeout = parseInt(config.timeout) || 30000;
 
         // Get the workspace config node
@@ -35,15 +61,15 @@ module.exports = function(RED) {
         // Validate configuration. The workspace config node is constructed
         // before this node but sets up its environment asynchronously, so a
         // not-yet-valid workspace is not an error here: wait for it (like
-        // python-function does) instead of logging an error on every restart.
+        // pixi-python does) instead of logging an error on every restart.
         // Only a missing workspace node or a missing command is an error now;
         // handleInput re-checks the workspace when a message actually arrives.
         if (!this.workspaceNode) {
-            this.error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+            this.error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             this.nodeStatus = 'error';
             this.updateStatus();
         } else if (!this.command) {
-            this.error(RED._('python-run.errors.noCommand', { defaultValue: 'Command is required' }));
+            this.error(RED._('pixi-run.errors.noCommand', { defaultValue: 'Command is required' }));
             this.nodeStatus = 'error';
             this.updateStatus();
         } else {
@@ -69,7 +95,7 @@ module.exports = function(RED) {
      * resolves later), so poll instead of failing; if the workspace reports
      * an error, surface it here.
      */
-    PythonRunNode.prototype.waitForWorkspace = function() {
+    PixiRunNode.prototype.waitForWorkspace = function() {
         const node = this;
         const timeoutMs = (node.workspaceNode && node.workspaceNode.startupTimeout) || 120000;
         const deadline = Date.now() + timeoutMs;
@@ -77,7 +103,7 @@ module.exports = function(RED) {
         const check = function() {
             if (!node.workspaceNode) {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+                node.error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
                 return;
             }
@@ -88,7 +114,7 @@ module.exports = function(RED) {
             }
             if (node.workspaceNode.workerStatus === 'error') {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+                node.error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
                 return;
             }
@@ -96,7 +122,7 @@ module.exports = function(RED) {
                 node.workspacePollTimer = setTimeout(check, 500);
             } else {
                 node.nodeStatus = 'error';
-                node.error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+                node.error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
                 node.updateStatus();
             }
         };
@@ -107,18 +133,18 @@ module.exports = function(RED) {
      * Handle input message
      * @param {object} msg - input message
      */
-    PythonRunNode.prototype.handleInput = function(msg) {
+    PixiRunNode.prototype.handleInput = function(msg) {
         const node = this;
 
         // Check if we have a valid environment
         if (!node.workspaceNode || !node.workspaceNode.isValid()) {
-            const err = new Error(RED._('python-run.errors.invalidWorkspace', { defaultValue: 'Invalid Python workspace configuration' }));
+            const err = new Error(RED._('pixi-run.errors.invalidWorkspace', { defaultValue: 'Invalid workspace configuration' }));
             node.error(err, msg);
             return;
         }
 
         if (!node.command) {
-            const err = new Error(RED._('python-run.errors.noCommand', { defaultValue: 'Command is required' }));
+            const err = new Error(RED._('pixi-run.errors.noCommand', { defaultValue: 'Command is required' }));
             node.error(err, msg);
             return;
         }
@@ -135,7 +161,11 @@ module.exports = function(RED) {
         // Build the argument list based on payload type
         let processArgs = [];
 
-        if (Array.isArray(msg.payload)) {
+        if (node.payloadMode === 'ignore') {
+            // The payload triggered the command but says nothing to it: a
+            // report from an upstream node, a button press, a timestamp
+            processArgs = [];
+        } else if (Array.isArray(msg.payload)) {
             // Array payload: each element becomes a positional argument
             processArgs = msg.payload.map(arg => String(arg));
         } else if (typeof msg.payload === 'object' && msg.payload !== null) {
@@ -154,7 +184,7 @@ module.exports = function(RED) {
         const projectDir = node.workspaceNode.projectDir;
 
         // Get pixi path
-        const pixiPath = process.env.PIXI_HOME ? path.join(process.env.PIXI_HOME, 'bin', 'pixi') : 'pixi';
+        const pixiPath = resolvePixiPath();
 
         const pixiArgs = ['run', '-e', environment, '-x', node.command, ...allArgs];
 
@@ -219,8 +249,12 @@ module.exports = function(RED) {
                 node.nodeStatus = 'ready';
                 node.updateStatus();
             } else {
-                // Error - create error with exit code
-                const err = new Error(`Command failed with exit code ${code}`);
+                // Error - create error with exit code, and say why: most tools
+                // (cargo, pip, python) print progress first and the actual
+                // reason on the last lines of stderr, and without them the
+                // message is just "exit code 101"
+                const summary = summariseStderr(stderr);
+                const err = new Error(`Command failed with exit code ${code}` + (summary ? `: ${summary}` : ''));
                 err.exitCode = code;
                 err.stderr = stderr;
                 err.stdout = stdout;
@@ -247,7 +281,7 @@ module.exports = function(RED) {
     /**
      * Update node status display
      */
-    PythonRunNode.prototype.updateStatus = function() {
+    PixiRunNode.prototype.updateStatus = function() {
         let statusText = '';
         let statusClass = '';
 
@@ -280,7 +314,7 @@ module.exports = function(RED) {
      * Clean up resources
      * @param {Function} [done] - callback when done
      */
-    PythonRunNode.prototype.cleanup = function(done) {
+    PixiRunNode.prototype.cleanup = function(done) {
         // Stop polling for the workspace if the node is closed mid-startup
         if (this.workspacePollTimer) {
             clearTimeout(this.workspacePollTimer);
@@ -302,6 +336,6 @@ module.exports = function(RED) {
         }
     };
 
-    RED.nodes.registerType("python-run", PythonRunNode);
+    RED.nodes.registerType("pixi-run", PixiRunNode);
 };
 

@@ -1,32 +1,46 @@
 {
-  "name": "@hyamanieu/node-red-python-tasks",
-  "version": "0.1.0",
-  "description": "Node-RED nodes for calling Python functions from your flows",
+  "name": "@hyamanieu/node-red-pixi-tasks",
+  "version": "1.0.0",
+  "description": "Node-RED nodes that run Python functions and commands in reproducible pixi environments",
   "keywords": [
+    "node-red",
     "python",
-    "pixi"
+    "pixi",
+    "rust",
+    "conda",
+    "reproducible",
+    "parallel"
   ],
   "license": "MIT",
   "author": "",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/hyamanieu/node-red-python-tasks.git"
+    "url": "git+https://github.com/hyamanieu/node-red-pixi-tasks.git"
   },
   "bugs": {
-    "url": "https://github.com/hyamanieu/node-red-python-tasks/issues"
+    "url": "https://github.com/hyamanieu/node-red-pixi-tasks/issues"
   },
-  "homepage": "https://github.com/hyamanieu/node-red-python-tasks#readme",
+  "homepage": "https://github.com/hyamanieu/node-red-pixi-tasks#readme",
   "main": "nodes/index.js",
+  "files": [
+    "lib/",
+    "nodes/",
+    "python/__init__.py",
+    "python/nrpyrun_worker/*.py",
+    "examples/"
+  ],
   "scripts": {
-    "preinstall": "curl -fsSL https://pixi.sh/install.sh | PIXI_HOME=/usr/src/node-red/.pixi PIXI_VERSION=v0.81.0 PIXI_NO_PATH_UPDATE=1 sh",
+    "preinstall": "curl -fsSL https://pixi.sh/install.sh | PIXI_HOME=\"${PIXI_HOME:-$HOME/.pixi}\" PIXI_VERSION=v0.81.0 PIXI_NO_PATH_UPDATE=1 sh",
     "test": "mocha test/**/*_spec.js && node scripts/run-python-tests.js"
   },
   "node-red": {
     "version": ">=4.0.0",
     "nodes": {
-      "python-workspace": "nodes/python-workspace.js",
-      "python-function": "nodes/python-function.js",
-      "python-run": "nodes/python-run.js"
+      "pixi-workspace": "nodes/pixi-workspace.js",
+      "pixi-python": "nodes/pixi-python.js",
+      "pixi-run": "nodes/pixi-run.js",
+      "pixi-code": "nodes/pixi-code.js",
+      "pixi-source-files": "nodes/pixi-source-files.js"
     }
   },
   "dependencies": {},
@@ -37,6 +51,6 @@
     "node-red-node-test-helper": "^0.3.0"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=20.0.0"
   }
 }

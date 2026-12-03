@@ -1,7 +1,7 @@
-// Test suite for the python-run node startup behaviour:
+// Test suite for the pixi-run node startup behaviour:
 // the workspace config node is constructed before flow nodes but sets up its
-// environment asynchronously, so a python-run node must not log
-// "Invalid Python workspace configuration" on every restart while the
+// environment asynchronously, so a pixi-run node must not log
+// "Invalid workspace configuration" on every restart while the
 // workspace is still initializing — it waits for it instead.
 
 const chai = require('chai');
@@ -10,9 +10,9 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const runNodeModule = require('../../nodes/python-run');
+const runNodeModule = require('../../nodes/pixi-run');
 
-describe('python-run node startup with an initializing workspace', function() {
+describe('pixi-run node startup with an initializing workspace', function() {
     let constructors;
     let workspaceNode;
 
@@ -88,9 +88,9 @@ describe('python-run node startup with an initializing workspace', function() {
 
     it('should not error at construction while the workspace is still initializing, and become ready once it is valid', async function() {
         this.timeout(5000);
-        const node = new constructors['python-run'](makeConfig());
+        const node = new constructors['pixi-run'](makeConfig());
 
-        // no spurious "Invalid Python workspace configuration" on restart
+        // no spurious "Invalid workspace configuration" on restart
         expect(node.errorCount || 0).to.equal(0);
         expect(node.nodeStatus).to.equal('initializing');
 
@@ -111,16 +111,16 @@ describe('python-run node startup with an initializing workspace', function() {
         this.timeout(5000);
         workspaceNode.workerStatus = 'error';
 
-        const node = new constructors['python-run'](makeConfig());
+        const node = new constructors['pixi-run'](makeConfig());
 
         await new Promise(function(resolve) { setTimeout(resolve, 100); });
         expect(node.nodeStatus).to.equal('error');
-        expect(node.lastError).to.contain('Invalid Python workspace configuration');
+        expect(node.lastError).to.contain('Invalid workspace configuration');
     });
 
     it('should stop polling when the node is closed mid-startup', async function() {
         this.timeout(5000);
-        const node = new constructors['python-run'](makeConfig());
+        const node = new constructors['pixi-run'](makeConfig());
         expect(node.workspacePollTimer).to.not.be.null;
 
         await new Promise(function(resolve) { node.cleanup(resolve); });
@@ -130,13 +130,13 @@ describe('python-run node startup with an initializing workspace', function() {
     it('should still error at construction when the workspace node does not exist at all', function() {
         workspaceNode = null;
         runNodeModule(createMockRED());
-        const node = new constructors['python-run'](makeConfig());
+        const node = new constructors['pixi-run'](makeConfig());
         expect(node.nodeStatus).to.equal('error');
-        expect(node.lastError).to.contain('Invalid Python workspace configuration');
+        expect(node.lastError).to.contain('Invalid workspace configuration');
     });
 
     it('should error at construction when the command is missing', function() {
-        const node = new constructors['python-run'](makeConfig({ command: '' }));
+        const node = new constructors['pixi-run'](makeConfig({ command: '' }));
         expect(node.nodeStatus).to.equal('error');
         expect(node.lastError).to.contain('Command is required');
     });

@@ -1,5 +1,5 @@
-// python-workspace node - configuration node for Python workspaces
-// Manages pixi-based Python workspaces and persistent worker processes
+// pixi-workspace node - configuration node for pixi workspaces
+// Manages pixi-based workspaces and their persistent Python worker processes
 
 const path = require('path');
 const fs = require('fs');
@@ -9,16 +9,16 @@ const ProjectManager = require('../lib/project-manager');
 module.exports = function(RED) {
     // Node modules are loaded before Node-RED reads the flows, so this is the
     // place to make the on-disk workspaces count: every workspace folder under
-    // the Python environments directory is represented exactly once as a
+    // the workspaces directory is represented exactly once as a
     // config node in the flow file, even if the host (e.g. a container) was
     // recreated and the flow file lost them. Never let this break startup.
     try {
         const reconciled = ProjectManager.reconcileFlowsFile(RED.settings || {});
         if (reconciled.added > 0) {
-            console.log(`[python-workspace] Restored ${reconciled.added} Python workspace configuration node(s) from existing environments on disk`);
+            console.log(`[pixi-workspace] Restored ${reconciled.added} workspace configuration node(s) from existing environments on disk`);
         }
     } catch (err) {
-        console.warn(`[python-workspace] Could not reconcile environments with the flow file: ${err.message}`);
+        console.warn(`[pixi-workspace] Could not reconcile environments with the flow file: ${err.message}`);
     }
 
     /**
@@ -31,7 +31,7 @@ module.exports = function(RED) {
     if (RED.httpAdmin && typeof RED.httpAdmin.get === 'function') {
         const manifestHandlers = [];
         if (RED.auth && typeof RED.auth.needsPermission === 'function') {
-            manifestHandlers.push(RED.auth.needsPermission('python-workspace.read'));
+            manifestHandlers.push(RED.auth.needsPermission('pixi-workspace.read'));
         }
         manifestHandlers.push(function(req, res) {
             try {
@@ -51,14 +51,15 @@ module.exports = function(RED) {
                 res.status(500).json({ error: err.message });
             }
         });
-        RED.httpAdmin.get('/python-workspaces/manifest', ...manifestHandlers);
+        RED.httpAdmin.get('/pixi-workspaces/manifest', ...manifestHandlers);
     }
 
     /**
-     * Python Workspace Configuration Node
-     * Defines a Python workspace by listing dependencies, internally manages a pixi project
+     * Workspace Configuration Node
+     * Defines a workspace by listing dependencies or by writing its manifest, and
+     * manages the pixi project and the Python worker behind it
      */
-    function PythonWorkspaceNode(config) {
+    function PixiWorkspaceNode(config) {
         RED.nodes.createNode(this, config);
 
         // Store configuration
@@ -71,8 +72,11 @@ module.exports = function(RED) {
         this.environment = config.environment || 'default';
         this.startupTimeout = parseInt(config.startupTimeout) || 120000;
         // How the worker executes calls: 'auto' lets the worker choose from
-        // the interpreter (threads on no-GIL builds, processes on GIL builds)
-        this.workerMode = ['auto', 'threads', 'processes', 'sequential'].includes(config.workerMode)
+        // the interpreter (threads on no-GIL builds, processes on GIL builds).
+        // 'deactivated' runs no worker at all, for a workspace whose
+        // environment has no Python interpreter (a Rust-only environment, for
+        // instance): pixi-run nodes still work, pixi-python nodes do not.
+        this.workerMode = ['auto', 'threads', 'processes', 'sequential', 'deactivated'].includes(config.workerMode)
             ? config.workerMode
             : 'auto';
         
@@ -88,9 +92,17 @@ module.exports = function(RED) {
         // Validate configuration and create project directory (async)
         const node = this;
         this.validateConfig().then(function(isValid) {
-            if (isValid) {
-                node.createWorkerManager();
+            if (!isValid) {
+                return;
             }
+            if (node.workerMode === 'deactivated') {
+                // Nothing to supervise: the environment is installed and
+                // ready, and only pixi-run nodes will use it
+                node.workerStatus = 'ready';
+                node.updateStatus();
+                return;
+            }
+            node.createWorkerManager();
         }).catch(function(err) {
             node.error('Configuration validation failed: ' + err.message);
             node.workerStatus = 'error';
@@ -110,18 +122,18 @@ module.exports = function(RED) {
      * Validate the configuration and create the project directory
      * @returns {Promise<boolean>} - true if valid
      */
-    PythonWorkspaceNode.prototype.validateConfig = async function() {
+    PixiWorkspaceNode.prototype.validateConfig = async function() {
         const useManifest = this.definitionMode === 'toml';
 
         // Check the field the chosen definition mode actually uses
         if (useManifest) {
             if (!this.manifest || this.manifest.trim().length === 0) {
-                this.error(RED._('python-workspace.errors.noManifest', { defaultValue: 'A pixi.toml manifest is required when the workspace is defined by its manifest' }));
+                this.error(RED._('pixi-workspace.errors.noManifest', { defaultValue: 'A pixi.toml manifest is required when the workspace is defined by its manifest' }));
                 this.workerStatus = 'error';
                 return false;
             }
         } else if (!this.dependencies || this.dependencies.trim().length === 0) {
-            this.error(RED._('python-workspace.errors.noDependencies', { defaultValue: 'At least one dependency is required' }));
+            this.error(RED._('pixi-workspace.errors.noDependencies', { defaultValue: 'At least one dependency is required' }));
             this.workerStatus = 'error';
             return false;
         }
@@ -132,7 +144,7 @@ module.exports = function(RED) {
         const deps = this.parseDependencies();
 
         if (!useManifest && deps.length === 0) {
-            this.error(RED._('python-workspace.errors.invalidDependencies', { defaultValue: 'Invalid dependency specifications' }));
+            this.error(RED._('pixi-workspace.errors.invalidDependencies', { defaultValue: 'Invalid dependency specifications' }));
             this.workerStatus = 'error';
             return false;
         }
@@ -155,6 +167,7 @@ module.exports = function(RED) {
                 name: this.name,
                 dependencies: deps,
                 definitionMode: this.definitionMode,
+                manifest: this.manifest,
                 environment: this.environment,
                 startupTimeout: this.startupTimeout,
                 workerMode: this.workerMode
@@ -175,7 +188,7 @@ module.exports = function(RED) {
             this.workerStatus = 'valid';
             return true;
         } catch (err) {
-            this.error((RED._('python-workspace.errors.projectCreationFailed', { defaultValue: 'Failed to create project' })) + ': ' + err.message);
+            this.error((RED._('pixi-workspace.errors.projectCreationFailed', { defaultValue: 'Failed to create project' })) + ': ' + err.message);
             this.workerStatus = 'error';
             return false;
         }
@@ -185,7 +198,7 @@ module.exports = function(RED) {
      * Parse dependencies from newline-separated string
      * @returns {string[]} - Array of dependency specifications
      */
-    PythonWorkspaceNode.prototype.parseDependencies = function() {
+    PixiWorkspaceNode.prototype.parseDependencies = function() {
         if (!this.dependencies) {
             return [];
         }
@@ -200,14 +213,14 @@ module.exports = function(RED) {
      * Check if configuration is valid
      * @returns {boolean}
      */
-    PythonWorkspaceNode.prototype.isValid = function() {
+    PixiWorkspaceNode.prototype.isValid = function() {
         return this.workerStatus === 'valid' || this.workerStatus === 'ready' || this.workerStatus === 'starting';
     };
 
     /**
      * Create the worker manager instance
      */
-    PythonWorkspaceNode.prototype.createWorkerManager = function() {
+    PixiWorkspaceNode.prototype.createWorkerManager = function() {
         this.workerManager = new WorkerManager({
             projectDir: this.projectDir,
             environment: this.environment,
@@ -228,7 +241,7 @@ module.exports = function(RED) {
     /**
      * Start the worker process
      */
-    PythonWorkspaceNode.prototype.startWorker = function() {
+    PixiWorkspaceNode.prototype.startWorker = function() {
         if (!this.workerManager) {
             return;
         }
@@ -249,7 +262,7 @@ module.exports = function(RED) {
                 return;
             }
             node.workerStatus = 'error';
-            node.error((RED._('python-workspace.errors.workerStartFailed', { defaultValue: 'Worker start failed' })) + ': ' + err.message);
+            node.error((RED._('pixi-workspace.errors.workerStartFailed', { defaultValue: 'Worker start failed' })) + ': ' + err.message);
             node.updateStatus();
         });
     };
@@ -259,7 +272,7 @@ module.exports = function(RED) {
      * @param {string} event - event name
      * @param {...any} args - event arguments
      */
-    PythonWorkspaceNode.prototype.handleWorkerEvent = function(event, args) {
+    PixiWorkspaceNode.prototype.handleWorkerEvent = function(event, args) {
         switch (event) {
             case 'ready':
                 this.workerStatus = 'ready';
@@ -280,7 +293,7 @@ module.exports = function(RED) {
     /**
      * Update node status
      */
-    PythonWorkspaceNode.prototype.updateStatus = function() {
+    PixiWorkspaceNode.prototype.updateStatus = function() {
         let statusText = '';
         let statusClass = '';
 
@@ -290,19 +303,19 @@ module.exports = function(RED) {
         } else {
             switch (this.workerStatus) {
                 case 'starting':
-                    statusText = 'Starting Python workspace';
+                    statusText = 'Starting environment';
                     statusClass = 'yellow';
                     break;
                 case 'ready':
-                    statusText = 'Python workspace ready';
+                    statusText = this.workerMode === 'deactivated' ? 'Environment ready (no worker)' : 'Environment ready';
                     statusClass = 'green';
                     break;
                 case 'error':
-                    statusText = 'Python workspace error';
+                    statusText = 'Environment error';
                     statusClass = 'red';
                     break;
                 case 'stopped':
-                    statusText = 'Python workspace stopped';
+                    statusText = 'Environment stopped';
                     statusClass = 'grey';
                     break;
                 default:
@@ -318,7 +331,7 @@ module.exports = function(RED) {
      * Get the worker manager
      * @returns {WorkerManager|null}
      */
-    PythonWorkspaceNode.prototype.getWorkerManager = function() {
+    PixiWorkspaceNode.prototype.getWorkerManager = function() {
         return this.workerManager;
     };
 
@@ -328,7 +341,7 @@ module.exports = function(RED) {
      *   redeployed or stopped); deleting the node deletes its environment
      * @param {Function} [done] - callback when done
      */
-    PythonWorkspaceNode.prototype.cleanup = async function(removed, done) {
+    PixiWorkspaceNode.prototype.cleanup = async function(removed, done) {
         const cleanupDone = () => {
             if (done) {
                 done();
@@ -369,6 +382,6 @@ module.exports = function(RED) {
             cleanupDone();
         }
     };
-    RED.nodes.registerType("python-workspace", PythonWorkspaceNode);
+    RED.nodes.registerType("pixi-workspace", PixiWorkspaceNode);
 };
 

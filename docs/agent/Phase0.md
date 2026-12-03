@@ -23,7 +23,7 @@ instance with the package's nodes available in the palette, ready for implementa
      host repository into the container's node_modules)
    - pixi available inside the container for environment resolution
    - Any required volumes for hot-reload or persistent data
-2. **Development mode installation** of `node-red-python-tasks` in the Node-RED container,
+2. **Development mode installation** of `node-red-pixi-tasks` in the Node-RED container,
    so code changes on the host are picked up without container rebuild
 3. **Verification** that Node-RED starts correctly and both node types are registered in the palette
 4. **Documentation** of the setup command in a developer-facing README section
@@ -102,7 +102,7 @@ services:
       - "1880:1880"
     volumes:
       # Mount the repository into Node-RED's user directory
-      - ./:/data/node-red-node-red-python-tasks
+      - ./:/data/node-red-pixi-tasks
       # Persist Node-RED flows and node_modules for faster restarts
       - node-red-data:/data
     environment:

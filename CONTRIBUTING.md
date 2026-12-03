@@ -1,6 +1,6 @@
-# Contributing to node-red-python-tasks
+# Contributing to node-red-pixi-tasks
 
-Thank you for your interest in contributing to node-red-python-tasks! This document outlines the process for contributing to the project.
+Thank you for your interest in contributing to node-red-pixi-tasks! This document outlines the process for contributing to the project.
 
 ## Getting Started
 
@@ -24,8 +24,8 @@ Thank you for your interest in contributing to node-red-python-tasks! This docum
 
 ```bash
 # Clone the repository
-git clone https://github.com/hyamanieu/node-red-python-tasks.git
-cd node-red-python-tasks
+git clone https://github.com/hyamanieu/node-red-pixi-tasks.git
+cd node-red-pixi-tasks
 
 # Start the development environment
 docker compose up -d
@@ -69,7 +69,7 @@ When reporting issues, please include:
 
 1. The version of Node-RED you're using
 2. The version of Node.js
-3. The configuration of your python-workspace node
+3. The configuration of your pixi-workspace node
 4. The flow JSON that reproduces the issue
 5. Any error messages from the Node-RED log
 6. Steps to reproduce the issue
@@ -107,7 +107,7 @@ This project follows a simple code of conduct:
 This project makes several deliberate architectural choices:
 
 1. **Pixi as an implementation detail**: Users interact with "Python environments", not directly with pixi
-2. **Persistent worker processes**: python-function nodes share a worker process per environment for low latency
+2. **Persistent worker processes**: pixi-python nodes share a worker process per environment for low latency
 3. **JSON-lines protocol**: Transport-agnostic protocol that can be extended to sockets in Phase 3
 4. **Containerized development**: Ensures reproducible development and testing environments
 

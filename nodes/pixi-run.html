@@ -1,0 +1,87 @@
+<script type="text/javascript">
+(function() {
+    'use strict';
+    RED.nodes.registerType('pixi-run',{
+        category: 'pixi',
+        color: '#306998',
+        // The palette shows this rather than the node type, so the label is a
+        // pair of words a user can read, without a dash Node-RED never shows
+        paletteLabel: 'pixi run',
+        defaults: {
+            name: {value: ''},
+            workspace: {type: 'pixi-workspace', required: true},
+            command: {value: '', required: true},
+            args: {value: ''},
+            payloadMode: {value: 'append'},
+            timeout: {value: 30000}
+        },
+        inputs: 1,
+        outputs: 1,
+        icon: "font-awesome/fa-terminal",
+        label: function() {
+            return this.name || "Run command";
+        },
+        oneditprepare: function() {
+            // Configure timeout as number
+            $('#node-input-timeout').typedInput({
+                type: 'num',
+                types: ['num']
+            });
+        }
+    });
+}());
+</script>
+
+<script type="text/html" data-template-name="pixi-run">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-workspace"><i class="fa fa-cog"></i> Workspace</label>
+        <input type="text" id="node-input-workspace">
+        <div class="form-tip">Select a configured workspace</div>
+    </div>
+    <div class="form-row">
+        <label for="node-input-command"><i class="fa fa-terminal"></i> Command</label>
+        <input type="text" id="node-input-command" placeholder="python-script">
+        <div class="form-tip">Command to execute inside the workspace's environment. Runs whether or not the workspace has a worker.</div>
+    </div>
+    <div class="form-row">
+        <label for="node-input-args"><i class="fa fa-list"></i> Fixed Arguments</label>
+        <input type="text" id="node-input-args" placeholder="arg1, arg2">
+        <div class="form-tip">Comma-separated list of arguments to pass before the payload arguments</div>
+    </div>
+    <div class="form-row">
+        <label for="node-input-payloadMode"><i class="fa fa-long-arrow-right"></i> Payload</label>
+        <select id="node-input-payloadMode" style="width: 220px;">
+            <option value="append">Append to the arguments</option>
+            <option value="ignore">Ignore (trigger only)</option>
+        </select>
+        <div class="form-tip">Ignore runs the command with its fixed arguments whatever arrives, for a command that is triggered by a message it has no use for — the file list a source files node reports, for instance.</div>
+    </div>
+    <div class="form-row">
+        <label for="node-input-timeout"><i class="fa fa-clock-o"></i> Timeout (ms)</label>
+        <input type="text" id="node-input-timeout" placeholder="30000">
+        <div class="form-tip">Per-call timeout in milliseconds. Set to 0 to disable timeout.</div>
+    </div>
+</script>
+
+<script type="text/html" data-help-name="pixi-run">
+    <p>Executes a command inside the selected workspace's environment for each input message.</p>
+    <h3>Inputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">any</span></dt>
+        <dd>Becomes command arguments: an <b>array</b> is passed element-wise (stringified), an <b>object</b> as a single JSON string, anything else as one stringified argument. Fixed arguments are prepended.</dd>
+        <dd>With <b>Payload</b> set to <b>Ignore</b> the payload is not used at all, whatever type it is.</dd>
+    </dl>
+    <h3>Outputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">string</span></dt>
+        <dd>The command's stdout (trimmed). All other <code>msg</code> properties are preserved.</dd>
+    </dl>
+    <h3>Details</h3>
+    <p><b>Command:</b> Resolved via the PATH of the workspace's environment. <b>Timeout:</b> per-call, in ms; 0 disables. Non-zero exit codes and timeouts are reported via <code>node.error</code>, so <b>catch</b> nodes handle them.</p>
+    <p><b>Compiled languages:</b> this node runs any executable the environment provides, so it is also how you build and run Rust: <code>cargo init</code> creates the crate, <code>cargo build</code> compiles it, <code>cargo run</code> executes it. Point the workspace at a <code>pixi.toml</code> that depends on <code>rust</code> and set its <b>Worker mode</b> to <b>deactivated</b>; write the sources with <b>pixi code</b> and <b>pixi source files</b>. A command such as <code>cargo run</code> also compiles when a source changed, which keeps the flow correct without a separate build step.</p>
+    <p><b>Payload and arguments:</b> the payload is appended to the arguments, so a trigger that only runs a command should either carry no payload at all or set <b>Payload</b> to <b>Ignore</b> — otherwise the value becomes an argument. <b>Ignore</b> is what a build node wants when it follows a <b>pixi source files</b> node, since that reports the folder rather than a value for the compiler.</p>
+</script>

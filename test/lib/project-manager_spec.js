@@ -24,28 +24,28 @@ describe('ProjectManager', function() {
     beforeEach(function() {
         // Give each test its own pixi root so workspaces are isolated
         rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'project-manager-test-'));
-        savedEnvDir = process.env.NODE_RED_PYTHON_ENV_DIR;
-        process.env.NODE_RED_PYTHON_ENV_DIR = rootDir;
+        savedEnvDir = process.env.NODE_RED_PIXI_ENV_DIR;
+        process.env.NODE_RED_PIXI_ENV_DIR = rootDir;
     });
 
     afterEach(function() {
         if (savedEnvDir === undefined) {
-            delete process.env.NODE_RED_PYTHON_ENV_DIR;
+            delete process.env.NODE_RED_PIXI_ENV_DIR;
         } else {
-            process.env.NODE_RED_PYTHON_ENV_DIR = savedEnvDir;
+            process.env.NODE_RED_PIXI_ENV_DIR = savedEnvDir;
         }
         fs.rmSync(rootDir, { recursive: true, force: true });
     });
 
     describe('pixi root directory', function() {
-        it('should use NODE_RED_PYTHON_ENV_DIR when set', function() {
+        it('should use NODE_RED_PIXI_ENV_DIR when set', function() {
             expect(ProjectManager.getPixiRootDir()).to.equal(rootDir);
         });
 
         it('should default to a persistent folder in the home dir when unset', function() {
-            delete process.env.NODE_RED_PYTHON_ENV_DIR;
+            delete process.env.NODE_RED_PIXI_ENV_DIR;
             expect(ProjectManager.getPixiRootDir())
-                .to.equal(path.join(os.homedir(), '.node-red-python', 'workspaces'));
+                .to.equal(path.join(os.homedir(), '.node-red-pixi', 'workspaces'));
         });
     });
 
@@ -72,16 +72,16 @@ describe('ProjectManager', function() {
 
         it('should fall back to a dependency hash without a usable name', function() {
             expect(ProjectManager.getWorkspaceName('', ['numpy']))
-                .to.match(/^node-red-python-workspace-[0-9a-f]{16}$/);
+                .to.match(/^node-red-pixi-workspace-[0-9a-f]{16}$/);
         });
 
         it('should fall back to a dependency hash for names that are unsafe as folder names', function() {
             expect(ProjectManager.getWorkspaceName('..', ['numpy']))
-                .to.match(/^node-red-python-workspace-[0-9a-f]{16}$/);
+                .to.match(/^node-red-pixi-workspace-[0-9a-f]{16}$/);
             expect(ProjectManager.getWorkspaceName('.', ['numpy']))
-                .to.match(/^node-red-python-workspace-[0-9a-f]{16}$/);
+                .to.match(/^node-red-pixi-workspace-[0-9a-f]{16}$/);
             expect(ProjectManager.getWorkspaceName('.hidden', ['numpy']))
-                .to.match(/^node-red-python-workspace-[0-9a-f]{16}$/);
+                .to.match(/^node-red-pixi-workspace-[0-9a-f]{16}$/);
         });
     });
 
@@ -315,7 +315,7 @@ describe('ProjectManager', function() {
         });
 
         it('should rename a legacy node-id-named folder too', async function() {
-            const legacy = makeWorkspace('node-red-python-workspace-node-9', null);
+            const legacy = makeWorkspace('node-red-pixi-workspace-node-9', null);
 
             const projectDir = await ProjectManager.createProject('renamed', [], { nodeId: 'node-9' });
 
@@ -375,11 +375,11 @@ describe('ProjectManager', function() {
 
             // startup reconciliation: the renamed folder is represented exactly
             // once, by the node that owns it
-            const flows = [{ id: 'node-1', type: 'python-workspace', name: 'new-name', dependencies: 'numpy' }];
+            const flows = [{ id: 'node-1', type: 'pixi-workspace', name: 'new-name', dependencies: 'numpy' }];
             const result = ProjectManager.reconcileFlows(flows, ProjectManager.listWorkspaces());
 
-            expect(result.filter(n => n.type === 'python-workspace')).to.have.lengthOf(1);
-            expect(result.find(n => n.type === 'python-workspace').id).to.equal('node-1');
+            expect(result.filter(n => n.type === 'pixi-workspace')).to.have.lengthOf(1);
+            expect(result.find(n => n.type === 'pixi-workspace').id).to.equal('node-1');
         });
     });
 
@@ -411,6 +411,83 @@ describe('ProjectManager', function() {
 
             fs.writeFileSync(ProjectManager.getWorkspaceMetaPath(workspaceDir), 'not json{');
             expect(ProjectManager.readWorkspaceMeta(workspaceDir)).to.be.null;
+        });
+    });
+
+    describe('source files', function() {
+        let workspaceDir;
+
+        beforeEach(function() {
+            workspaceDir = path.join(rootDir, 'src-env');
+            fs.mkdirSync(workspaceDir, { recursive: true });
+            fs.writeFileSync(path.join(workspaceDir, 'pixi.toml'), '[workspace]\nname = "src-env"\n');
+        });
+
+        it('should write a file into src and report it as created', async function() {
+            const status = await ProjectManager.writeSourceFile(workspaceDir, 'main.rs', 'fn main() {}\n');
+
+            expect(status).to.equal('created');
+            expect(fs.readFileSync(path.join(workspaceDir, 'src', 'main.rs'), 'utf8')).to.equal('fn main() {}\n');
+        });
+
+        it('should report a rewritten file as modified and an identical one as unchanged', async function() {
+            await ProjectManager.writeSourceFile(workspaceDir, 'main.py', 'v1');
+            expect(await ProjectManager.writeSourceFile(workspaceDir, 'main.py', 'v2')).to.equal('modified');
+
+            const target = path.join(workspaceDir, 'src', 'main.py');
+            const firstWrite = fs.statSync(target).mtimeMs;
+            await new Promise(resolve => setTimeout(resolve, 20));
+
+            expect(await ProjectManager.writeSourceFile(workspaceDir, 'main.py', 'v2')).to.equal('unchanged');
+            // an untouched mtime is what keeps a build behind this incremental
+            expect(fs.statSync(target).mtimeMs).to.equal(firstWrite);
+        });
+
+        it('should write a Buffer byte for byte', async function() {
+            await ProjectManager.writeSourceFile(workspaceDir, 'blob.bin', Buffer.from([0x00, 0xff]));
+
+            expect(fs.readFileSync(path.join(workspaceDir, 'src', 'blob.bin'))).to.deep.equal(Buffer.from([0x00, 0xff]));
+        });
+
+        it('should keep src flat by refusing every name that is a path', async function() {
+            for (const unsafe of ['sub/main.rs', '../main.rs', '/etc/passwd', '..', '.', '']) {
+                expect(ProjectManager.resolveSourceFile(workspaceDir, unsafe), unsafe).to.be.null;
+
+                let error = null;
+                try {
+                    await ProjectManager.writeSourceFile(workspaceDir, unsafe, 'x');
+                } catch (err) {
+                    error = err;
+                }
+                expect(error, unsafe).to.be.an('error');
+                expect(error.message).to.contain('plain file names');
+            }
+            expect(fs.existsSync(path.join(workspaceDir, 'src', 'main.rs'))).to.be.false;
+        });
+
+        it('should delete a file, and say whether there was one', async function() {
+            await ProjectManager.writeSourceFile(workspaceDir, 'old.rs', 'x');
+
+            expect(await ProjectManager.deleteSourceFile(workspaceDir, 'old.rs')).to.be.true;
+            expect(await ProjectManager.deleteSourceFile(workspaceDir, 'old.rs')).to.be.false;
+            expect(fs.existsSync(path.join(workspaceDir, 'src', 'old.rs'))).to.be.false;
+        });
+
+        it('should list src sorted by name, without directories', async function() {
+            await ProjectManager.writeSourceFile(workspaceDir, 'b.py', 'b');
+            await ProjectManager.writeSourceFile(workspaceDir, 'a.py', 'a');
+            fs.mkdirSync(path.join(workspaceDir, 'src', 'pkg'));
+
+            const files = await ProjectManager.listSourceFiles(workspaceDir);
+
+            expect(files.map(file => file.filename)).to.deep.equal(['a.py', 'b.py']);
+            expect(files[0].modified).to.match(/^\d{4}-\d{2}-\d{2}T/);
+            // birth time is not recorded by every filesystem: null, not a lie
+            expect(files[0].created === null || /^\d{4}-\d{2}-\d{2}T/.test(files[0].created)).to.be.true;
+        });
+
+        it('should list nothing when src does not exist yet', async function() {
+            expect(await ProjectManager.listSourceFiles(workspaceDir)).to.deep.equal([]);
         });
     });
 
@@ -499,7 +576,7 @@ describe('ProjectManager', function() {
             const result = ProjectManager.reconcileFlows(flows, [ws]);
 
             expect(result).to.have.lengthOf(2);
-            const added = result.find(n => n.type === 'python-workspace');
+            const added = result.find(n => n.type === 'pixi-workspace');
             expect(added.id).to.equal('node-1');
             expect(added.name).to.equal('my-env');
             expect(added.dependencies).to.equal('python=3.12\nnumpy');
@@ -513,18 +590,18 @@ describe('ProjectManager', function() {
             const ws = makeWorkspace('my-env', { id: 'node-1', name: 'my-env', dependencies: ['numpy'] });
             const flows = [
                 { id: 'tab-1', type: 'tab' },
-                { id: 'node-1', type: 'python-workspace', name: 'my-env', dependencies: 'numpy' }
+                { id: 'node-1', type: 'pixi-workspace', name: 'my-env', dependencies: 'numpy' }
             ];
 
             const result = ProjectManager.reconcileFlows(flows, [ws]);
 
-            expect(result.filter(n => n.type === 'python-workspace')).to.have.lengthOf(1);
+            expect(result.filter(n => n.type === 'pixi-workspace')).to.have.lengthOf(1);
         });
 
         it('should match an existing node by the folder name derived from its name', function() {
             const ws = makeWorkspace('py312', null);
             const flows = [
-                { id: 'some-other-id', type: 'python-workspace', name: 'py312', dependencies: 'python=3.12' }
+                { id: 'some-other-id', type: 'pixi-workspace', name: 'py312', dependencies: 'python=3.12' }
             ];
 
             const result = ProjectManager.reconcileFlows(flows, [ws]);
@@ -533,10 +610,10 @@ describe('ProjectManager', function() {
             expect(result[0].id).to.equal('some-other-id');
         });
 
-        it('should match a legacy node-red-python-workspace-<id> folder by node id', function() {
-            const ws = makeWorkspace('node-red-python-workspace-legacy1', null);
+        it('should match a legacy node-red-pixi-workspace-<id> folder by node id', function() {
+            const ws = makeWorkspace('node-red-pixi-workspace-legacy1', null);
             const flows = [
-                { id: 'legacy1', type: 'python-workspace', name: 'old name', dependencies: 'numpy' }
+                { id: 'legacy1', type: 'pixi-workspace', name: 'old name', dependencies: 'numpy' }
             ];
 
             const result = ProjectManager.reconcileFlows(flows, [ws]);
@@ -547,26 +624,26 @@ describe('ProjectManager', function() {
         it('should keep exactly one node when duplicates map to the same workspace', function() {
             const ws = makeWorkspace('my-env', { id: 'node-1', name: 'my-env', dependencies: ['numpy'] });
             const flows = [
-                { id: 'node-2', type: 'python-workspace', name: 'my-env', dependencies: 'numpy' },
-                { id: 'node-1', type: 'python-workspace', name: 'my-env', dependencies: 'numpy' }
+                { id: 'node-2', type: 'pixi-workspace', name: 'my-env', dependencies: 'numpy' },
+                { id: 'node-1', type: 'pixi-workspace', name: 'my-env', dependencies: 'numpy' }
             ];
 
             const result = ProjectManager.reconcileFlows(flows, [ws]);
-            const nodes = result.filter(n => n.type === 'python-workspace');
+            const nodes = result.filter(n => n.type === 'pixi-workspace');
 
             expect(nodes).to.have.lengthOf(1);
             expect(nodes[0].id).to.equal('node-1');
         });
 
         it('should restore a legacy workspace without metadata using its folder name and manifest deps', function() {
-            const ws = makeWorkspace('node-red-python-workspace-abcdef0123456789', null,
+            const ws = makeWorkspace('node-red-pixi-workspace-abcdef0123456789', null,
                 '[project]\n\n[dependencies]\npython = "3.12.*"\nnumpy = ">=2.0"\n');
             const flows = [{ id: 'tab-1', type: 'tab' }];
 
             const result = ProjectManager.reconcileFlows(flows, [ws]);
-            const added = result.find(n => n.type === 'python-workspace');
+            const added = result.find(n => n.type === 'pixi-workspace');
 
-            expect(added.name).to.equal('node-red-python-workspace-abcdef0123456789');
+            expect(added.name).to.equal('node-red-pixi-workspace-abcdef0123456789');
             expect(added.dependencies).to.equal('python=3.12.*\nnumpy>=2.0');
             expect(added.id).to.match(/^[0-9a-f]{16}$/);
         });
@@ -581,7 +658,7 @@ describe('ProjectManager', function() {
             const ws = makeWorkspace('toml-env', { id: 'node-toml', name: 'toml-env', definitionMode: 'toml' }, manifest);
 
             const result = ProjectManager.reconcileFlows([], [ws]);
-            const added = result.find(n => n.type === 'python-workspace');
+            const added = result.find(n => n.type === 'pixi-workspace');
 
             expect(added.definitionMode).to.equal('toml');
             expect(added.manifest).to.equal(manifest);
@@ -591,7 +668,7 @@ describe('ProjectManager', function() {
             const ws = makeWorkspace('simple-env', { id: 'node-simple', name: 'simple-env', dependencies: ['numpy'] });
 
             const result = ProjectManager.reconcileFlows([], [ws]);
-            const added = result.find(n => n.type === 'python-workspace');
+            const added = result.find(n => n.type === 'pixi-workspace');
 
             expect(added).to.not.have.property('definitionMode');
             expect(added).to.not.have.property('manifest');
@@ -605,7 +682,7 @@ describe('ProjectManager', function() {
             // delete all workspace nodes
             const flows = [
                 { id: 'tab-1', type: 'tab' },
-                { id: 'node-1', type: 'python-workspace', name: 'gone', dependencies: 'numpy' }
+                { id: 'node-1', type: 'pixi-workspace', name: 'gone', dependencies: 'numpy' }
             ];
             expect(ProjectManager.reconcileFlows(flows, [])).to.deep.equal(flows);
         });
@@ -628,14 +705,14 @@ describe('ProjectManager', function() {
                 expect(first.added).to.equal(1);
 
                 const flows = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
-                expect(flows.filter(n => n.type === 'python-workspace')).to.have.lengthOf(1);
-                expect(flows.find(n => n.type === 'python-workspace').id).to.equal('node-1');
+                expect(flows.filter(n => n.type === 'pixi-workspace')).to.have.lengthOf(1);
+                expect(flows.find(n => n.type === 'pixi-workspace').id).to.equal('node-1');
 
                 // running again must not duplicate the config node
                 const second = ProjectManager.reconcileFlowsFile({ userDir, flowFile: 'test-flows.json' });
                 expect(second.added).to.equal(0);
                 const flowsAgain = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
-                expect(flowsAgain.filter(n => n.type === 'python-workspace')).to.have.lengthOf(1);
+                expect(flowsAgain.filter(n => n.type === 'pixi-workspace')).to.have.lengthOf(1);
             } finally {
                 fs.rmSync(userDir, { recursive: true, force: true });
             }
@@ -656,7 +733,7 @@ describe('ProjectManager', function() {
                 expect(result.added).to.equal(1);
                 expect(fs.existsSync(flowsPath)).to.be.true;
                 const flows = JSON.parse(fs.readFileSync(flowsPath, 'utf8'));
-                const nodes = flows.filter(n => n.type === 'python-workspace');
+                const nodes = flows.filter(n => n.type === 'pixi-workspace');
                 expect(nodes).to.have.lengthOf(1);
                 expect(nodes[0].id).to.equal('node-1');
                 expect(nodes[0].name).to.equal('my-env');
@@ -694,7 +771,7 @@ describe('ProjectManager', function() {
         });
 
         it('should match legacy and name-derived folders without metadata', function() {
-            const legacy = path.join(rootDir, 'node-red-python-workspace-legacy1');
+            const legacy = path.join(rootDir, 'node-red-pixi-workspace-legacy1');
             fs.mkdirSync(legacy, { recursive: true });
             fs.writeFileSync(path.join(legacy, 'pixi.toml'), '[project]\n');
             expect(ProjectManager.isWorkspaceOwner(legacy, 'legacy1', 'whatever', [])).to.be.true;
@@ -723,7 +800,7 @@ describe('ProjectManager', function() {
 
     describe('cleanupProject', function() {
         it('should remove a workspace folder inside the pixi root', async function() {
-            const workspaceDir = path.join(rootDir, 'node-red-python-workspace-test');
+            const workspaceDir = path.join(rootDir, 'node-red-pixi-workspace-test');
             fs.mkdirSync(workspaceDir);
             fs.writeFileSync(path.join(workspaceDir, 'pixi.toml'), '');
 

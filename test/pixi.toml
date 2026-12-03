@@ -1,7 +1,7 @@
 # Test interpreters — developer and CI test runs only.
 #
 # Not part of the package: the package creates one pixi workspace per
-# `python-workspace` node under ~/.node-red-python/workspaces, and never reads
+# `pixi-workspace` node under ~/.node-red-pixi/workspaces, and never reads
 # this file. It pins the interpreters the suite runs on, so python/tests and the
 # mocha specs that spawn the worker use the same Python everywhere instead of
 # whatever `python3` happens to be on PATH. Always invoked with an explicit
@@ -16,7 +16,7 @@
 # with NRPYRUN_TEST_PYTHON=<interpreter>.
 
 [workspace]
-name = "node-red-python-tasks-tests"
+name = "node-red-pixi-tasks-tests"
 channels = ["conda-forge"]
 platforms = ["linux-64"]
 

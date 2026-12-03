@@ -56,7 +56,7 @@
             window.__pythonTasksTomlMode = true;
         } catch (err) {
             // Highlighting is optional: the editor falls back to another mode
-            console.warn('[python-workspace] Could not define the TOML editor mode', err);
+            console.warn('[pixi-workspace] Could not define the TOML editor mode', err);
         }
     }());
 
@@ -119,7 +119,7 @@
             monaco.languages.setMonarchTokensProvider('toml', TOML_MONARCH);
             return true;
         } catch (err) {
-            console.warn('[python-workspace] Could not register the TOML language in Monaco', err);
+            console.warn('[pixi-workspace] Could not register the TOML language in Monaco', err);
             return false;
         }
     }
@@ -162,9 +162,10 @@
         manifestRequested = false;
     }
 
-    RED.nodes.registerType('python-workspace',{
+    RED.nodes.registerType('pixi-workspace',{
         category: 'config',
         color: '#306998',
+        paletteLabel: 'pixi workspace',
         defaults: {
             name: {value: '', required: true},
             definitionMode: {value: 'simple'},
@@ -182,7 +183,7 @@
         },
         icon: "font-awesome/fa-cog",
         label: function() {
-            return this.name || "Python Workspace";
+            return this.name || "Workspace";
         },
         oneditprepare: function() {
             // Configure timeout as number
@@ -194,8 +195,8 @@
             var that = this;
             var modeSelect = $('#node-config-input-definitionMode');
             var manifestInput = $('#node-config-input-manifest');
-            var tip = $('#python-workspace-manifest-tip');
-            var warning = $('#python-workspace-mode-warning');
+            var tip = $('#pixi-workspace-manifest-tip');
+            var warning = $('#pixi-workspace-mode-warning');
 
             destroyManifestEditor();
             // The mode field is filled by the form builder, but be explicit:
@@ -247,7 +248,7 @@
                 manifestRequested = true;
                 setTip('Reading the manifest already on the workspace...');
                 var apiRoot = (RED.settings && RED.settings.apiRootUrl) || '';
-                $.getJSON(apiRoot + 'python-workspaces/manifest', {
+                $.getJSON(apiRoot + 'pixi-workspaces/manifest', {
                     name: $('#node-config-input-name').val() || '',
                     nodeId: that.id || '',
                     dependencies: $('#node-config-input-dependencies').val() || ''
@@ -274,10 +275,10 @@
 
             function showMode(announce) {
                 var useManifest = currentMode() === 'toml';
-                $('#python-workspace-dependencies-row').toggle(!useManifest);
-                $('#python-workspace-manifest-row, #python-workspace-manifest-editor-row').toggle(useManifest);
+                $('#pixi-workspace-dependencies-row').toggle(!useManifest);
+                $('#pixi-workspace-manifest-row, #pixi-workspace-manifest-editor-row').toggle(useManifest);
                 // Warn about lost text only when there is text to lose
-                $('#python-workspace-mode-warning-row').toggle(useManifest || hasManifestText());
+                $('#pixi-workspace-mode-warning-row').toggle(useManifest || hasManifestText());
                 warning.text(warningText());
                 if (!useManifest) {
                     return;
@@ -297,10 +298,10 @@
                 showMode(useManifest);
             });
 
-            // The expand button mirrors the python-function dialog: the same
+            // The expand button mirrors the pixi python dialog: the same
             // editor, full screen, value copied back with the cursor preserved
-            RED.popover.tooltip($('#python-workspace-manifest-expand'), RED._('node-red:common.label.expand'));
-            $('#python-workspace-manifest-expand').on('click', function(e) {
+            RED.popover.tooltip($('#pixi-workspace-manifest-expand'), RED._('node-red:common.label.expand'));
+            $('#pixi-workspace-manifest-expand').on('click', function(e) {
                 e.preventDefault();
                 if (!manifestEditor) {
                     return;
@@ -347,7 +348,7 @@
 }());
 </script>
 
-<script type="text/html" data-template-name="python-workspace">
+<script type="text/html" data-template-name="pixi-workspace">
     <div class="form-row">
         <label for="node-config-input-name"><i class="fa fa-tag"></i> Name</label>
         <input type="text" id="node-config-input-name" placeholder="Name">
@@ -361,24 +362,24 @@
         </select>
         <div class="form-tip">Either list the packages you need, or take full control and write the workspace manifest yourself.</div>
     </div>
-    <div class="form-row" id="python-workspace-dependencies-row">
+    <div class="form-row" id="pixi-workspace-dependencies-row">
         <label for="node-config-input-dependencies"><i class="fa fa-list"></i> Dependencies</label>
         <textarea id="node-config-input-dependencies" rows="5" style="resize: vertical; width: 100%; box-sizing: border-box;" placeholder="python-freethreading=3.15&#10;numpy&#10;pandas=2.0"></textarea>
         <div class="form-tip">Package specifications with optional versions, one per line (e.g., python-freethreading=3.15, numpy, pandas=2.0)</div>
     </div>
-    <div class="form-row" id="python-workspace-manifest-row" style="position: relative; margin-bottom: 0px;">
+    <div class="form-row" id="pixi-workspace-manifest-row" style="position: relative; margin-bottom: 0px;">
         <label for="node-config-input-manifest"><i class="fa fa-file-code-o"></i> Workspace manifest (TOML)</label>
         <input type="hidden" id="node-config-input-manifest">
         <div style="position: absolute; right: 0; display: inline-block; text-align: right;">
-            <button type="button" id="python-workspace-manifest-expand" class="red-ui-button red-ui-button-small"><i class="fa fa-expand"></i></button>
+            <button type="button" id="pixi-workspace-manifest-expand" class="red-ui-button red-ui-button-small"><i class="fa fa-expand"></i></button>
         </div>
-        <div class="form-tip" id="python-workspace-manifest-tip" style="margin-right: 40px;">The complete pixi.toml of this workspace.</div>
+        <div class="form-tip" id="pixi-workspace-manifest-tip" style="margin-right: 40px;">The complete pixi.toml of this workspace.</div>
     </div>
-    <div class="form-row node-text-editor-row" id="python-workspace-manifest-editor-row">
+    <div class="form-row node-text-editor-row" id="pixi-workspace-manifest-editor-row">
         <div style="height: 250px; min-height: 150px;" class="node-text-editor" id="node-config-input-manifest-editor"></div>
     </div>
-    <div class="form-row" id="python-workspace-mode-warning-row">
-        <div class="form-tip" id="python-workspace-mode-warning" style="color: var(--red-ui-text-color-error);"></div>
+    <div class="form-row" id="pixi-workspace-mode-warning-row">
+        <div class="form-tip" id="pixi-workspace-mode-warning" style="color: var(--red-ui-text-color-error);"></div>
     </div>
     <div class="form-row">
         <label for="node-config-input-environment"><i class="fa fa-cog"></i> Environment</label>
@@ -397,19 +398,20 @@
             <option value="threads">threads</option>
             <option value="processes">processes</option>
             <option value="sequential">sequential</option>
+            <option value="deactivated">deactivated</option>
         </select>
-        <div class="form-tip">How Python functions are executed: auto, threads, processes or sequential (default: auto)</div>
+        <div class="form-tip">How Python functions are executed: auto, threads, processes, sequential or deactivated. Pick <b>deactivated</b> for an environment with no Python interpreter (a Rust-only workspace): no worker is started, and only pixi run nodes can use it.</div>
     </div>
 </script>
 
-<script type="text/html" data-help-name="python-workspace">
-    <p>Configuration node for a Python workspace.</p>
-    <p>Each workspace is a reproducible Python environment that runs the same on any machine. The environment is stored on the Node-RED host in a folder named after the workspace <b>Name</b>. If Node-RED restarts on a recreated host (for example a container without a persistent flow file), each stored environment is restored as a configuration node automatically. Deleting this configuration node deletes the stored environment for good.</p>
-    <p>The node will internally set up the Python environment and start a worker process to execute Python functions.</p>
+<script type="text/html" data-help-name="pixi-workspace">
+    <p>Configuration node for a workspace: a reproducible environment, built and locked by pixi, that the other nodes run code in.</p>
+    <p>Each workspace is a reproducible environment that runs the same on any machine. The environment is stored on the Node-RED host in a folder named after the workspace <b>Name</b>. If Node-RED restarts on a recreated host (for example a container without a persistent flow file), each stored environment is restored as a configuration node automatically. Deleting this configuration node deletes the stored environment for good.</p>
+    <p>The node sets up the environment from your definition and, unless <b>Worker mode</b> is <b>deactivated</b>, starts a worker process so that Python functions stay warm between messages.</p>
     <h3>Defining the environment</h3>
     <p><b>Simple list of dependencies</b> (default): one package per line, optionally with version specifiers, e.g. <code>python-freethreading=3.15</code>, <code>numpy</code>, <code>pandas&gt;=2.0</code>. The node records them in the workspace for you.</p>
     <p><b>Writing the manifest</b>: the editor holds the complete <code>pixi.toml</code> of the workspace, for environments the simple list cannot express (extra channels, several platforms, <code>[feature.*]</code> sections, tasks, platform-specific dependencies). The manifest is what gets installed; the dependency list is no longer used.</p>
-    <p>A manifest needs a <code>[workspace]</code> table with the channels and platforms to resolve against, and a <code>[dependencies]</code> table. It must provide an interpreter, either <code>python</code> or <code>python-freethreading</code>, because the worker runs in this environment. Switching to the manifest editor on a workspace that already exists loads the <code>pixi.toml</code> that workspace has, so you start from the file that is actually in use rather than a blank editor.</p>
+    <p>A manifest needs a <code>[workspace]</code> table with the channels and platforms to resolve against, and a <code>[dependencies]</code> table. When a worker runs in this environment it must provide an interpreter, either <code>python</code> or <code>python-freethreading</code>; with <b>Worker mode</b> set to <b>deactivated</b> it needs none, which is how a Rust-only environment is described. Switching to the manifest editor on a workspace that already exists loads the <code>pixi.toml</code> that workspace has, so you start from the file that is actually in use rather than a blank editor.</p>
     <p><b>Note:</b> the two editors are not convertible. Saving a manifest takes over the definition of the environment, and the simple editor cannot represent what you wrote there, so going back to the dependency list discards the manifest text stored in this node. The <code>pixi.toml</code> already on disk is left as it is in that case.</p>
     <p><b>Environment</b> should be left to its default value in most cases.</p>
     <p><b>Worker mode</b> selects how incoming calls are executed in the worker process:</p>
@@ -418,8 +420,12 @@
         <li><b>threads</b>: calls run on a pool of threads inside the worker. Gives real parallelism only on no-GIL builds; with the GIL active, threads take turns, so CPU-bound calls do not speed up, but I/O-bound calls (network, disk, sleeps) still overlap.</li>
         <li><b>processes</b>: calls run in a pool of separate Python processes. CPU-bound calls run in parallel even with the GIL, at the cost of copying the payload and result between processes, one interpreter per process in memory, and no shared state between calls.</li>
         <li><b>sequential</b>: every call runs one after another in the worker itself. Lowest latency per call and all calls share the same state, but one slow call blocks all the others.</li>
+        <li><b>deactivated</b>: no worker process at all. The environment is installed and <b>pixi run</b> nodes can use it; <b>pixi python</b> nodes report an error. Use this for a workspace whose environment has no Python interpreter, such as a Rust-only one.</li>
     </ul>
     <p>For best parallel performance, use a no-GIL Python by depending on <code>python-freethreading</code> (e.g. <code>python-freethreading=3.15</code>) instead of <code>python</code>: with <b>auto</b>, such a workspace runs on threads, which parallelize CPU-bound work without the per-call copying of processes.</p>
     <p><b>Note:</b> in <code>processes</code> mode the message payload and the function result must be picklable to cross into a pool process. Payloads are currently plain JSON, so they always are, but this may change in the future.</p>
-    <p><b>Note:</b> This is a configuration node. It will not appear as a node in your flows but can be referenced by python-function and python-run nodes.</p>
+    <h3>Other languages</h3>
+    <p>Python is what this package is for, and the worker and its parallel modes exist for it. The environment itself is a general pixi environment, though, so a compiled language does not need anything new: depend on <code>rust</code> in the workspace's manifest, set <b>Worker mode</b> to <b>deactivated</b>, and put the crate together with <b>pixi code</b> and <b>pixi source files</b>, then build and run it with a <b>pixi run</b> node.</p>
+    <p>A workspace can serve both at once: list <code>python</code> and <code>rust</code> in the same manifest, keep the worker active, call Python with <b>pixi python</b> and the compiled program with <b>pixi run</b>. Because the environment is locked and reproducible, the same workspace can later move to a container or a remote machine without touching the flow.</p>
+    <p><b>Note:</b> This is a configuration node. It will not appear as a node in your flows but can be referenced by pixi python, pixi run and pixi source files nodes.</p>
 </script>

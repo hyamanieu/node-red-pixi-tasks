@@ -1,11 +1,31 @@
 # Roadmap
 
-Where `node-red-python-tasks` is going, and what it is deliberately not doing yet. Written for
+Where `node-red-pixi-tasks` is going, and what it is deliberately not doing yet. Written for
 humans evaluating the project and for coding agents that need context beyond the task in front of
 them.
 
 Read this before proposing or implementing changes. A change that is technically sound but belongs
 to a later phase should be filed as an issue, not implemented early.
+
+## Current release
+
+**1.0.0** is the first release, and it closes Phases 0, 1 and 2: the containerised development
+environment, local execution, and the Phase 2 ergonomics. It is not on npm yet; the tag, the publish
+and Phase 3 all start from it. Nothing from a later phase is in 1.0.0.
+
+The package is named after the environment manager rather than the language, and its nodes are
+`pixi-workspace`, `pixi-python`, `pixi-run`, `pixi-code` and `pixi-source-files` — **pixi
+workspace**, **pixi python**, **pixi run**, **pixi code** and **pixi source files** in the palette.
+The focus does not move: Python is what the project is for, and the worker, its parallel modes and
+the function editor exist for it. The naming says instead that the *environment* is a pixi
+environment, which leaves a door open: a workspace defined by its manifest with `rust` (or anything
+else pixi installs) and its **worker mode** set to `deactivated` has no Python in it, and `pixi-run`
+compiles and runs that code like any other CLI. The sources that workspace compiles are kept in the
+flow by `pixi-code` and `pixi-source-files`, which write plain files into the workspace's `src` folder
+— useful for Python as well, and no reason to grow a package tree in Node-RED. That is an escape
+hatch for people who need a compiled language, not a second supported language: no worker, no
+function node, no new protocol. It also keeps the later phases honest — what moves to a container or
+a remote machine in Phase 3 and Phase 5 is the environment, whatever runs inside it.
 
 ## Guiding constraint
 
@@ -24,10 +44,8 @@ Node-RED is deployed (which may itself be a container, but that is transparent t
 The value proposition is *"Python in your flows, anywhere, without a rewrite"*. Reproducible
 environments are how that is achieved, not what is being sold. Concretely:
 
-- User-facing names, documentation and error messages talk about **Python environments**, not about
-  pixi. `pixi` belongs in package keywords, in the "how it works" section, and in code.
 - A user who has never heard of pixi must be able to get to a working flow. If a phase's design
-  requires the user to understand the environment manager, that design is wrong.
+  requires the user to understand the environment manager for simple tasks, that design is wrong.
 - Conversely, a user who already maintains a `pixi.toml` must be able to point at it and have it
   used as-is. Power users are not forced through a simplified abstraction.
 
@@ -53,33 +71,33 @@ Goal: replace the `exec`-node pattern with something reproducible and fast, on a
 In production, Python runs directly on the host where Node-RED is running. In development and
 testing, everything (including Node-RED) runs in containers as established in Phase 0.
 
-- `python-workspace` configuration node: define an environment by listing dependencies with version specs
+- `pixi-workspace` configuration node: define an environment by listing dependencies with version specs
   (e.g., `["python=3.9", "numpy=1"]`), internally create and manage a pixi project, resolve and install
   it, report status in the editor. Users do not need filesystem access to the host.
-- `python-function` node: references an environment and stores a Python function body as text; executed
+- `pixi-python` node: references an environment and stores a Python function body as text; executed
   via a persistent worker process per environment using a JSON-lines protocol for low latency. The
   worker is a synchronous, single-threaded loop: it fully processes one request from a given
   environment before starting the next.
-- `python-run` node: references an environment and stores a command name (and optionally fixed arguments);
+- `pixi-run` node: references an environment and stores a command name (and optionally fixed arguments);
   executed as one process per invocation via `pixi run -e <environment> -x <command> [args...]`.
   Payload passed via stdin or argv, result captured from stdout. Non-zero exit status mapped to a
   catchable Node-RED error.
-- Persistent worker process per environment for `python-function`, so start-up and imports are paid once.
-- Structured request/response protocol with correlation IDs for `python-function`.
-- Python exceptions (`python-function`) and non-zero exit codes (`python-run`) become Node-RED errors
+- Persistent worker process per environment for `pixi-python`, so start-up and imports are paid once.
+- Structured request/response protocol with correlation IDs for `pixi-python`.
+- Python exceptions (`pixi-python`) and non-zero exit codes (`pixi-run`) become Node-RED errors
   catchable with a `catch` node.
 - Worker supervision: restart on crash, backoff, clear node status.
 - Test suite with `node-red-node-test-helper`, and CI.
 
 Definition of done:
 
-- [x] Install the package into a `~/.node-red` directory; `python-workspace`, `python-function` and
-  `python-run` appear in the palette under a `python` category
+- [x] Install the package into a `~/.node-red` directory; `pixi-workspace`, `pixi-python` and
+  `pixi-run` appear in the palette under a `pixi` category
 - [x] Declare dependencies in the node UI; the Python environment is created, resolved and installed
   internally, with status reported in the editor, and no filesystem access to the host is needed
 - [x] Call a function from a flow at a few hundred messages per second:
   `test/nodes/throughput_spec.js` runs `examples/throughput.json` in a real Node-RED runtime
-  (`node-red-node-test-helper`): 1000 messages through `python-function` on a single worker at
+  (`node-red-node-test-helper`): 1000 messages through `pixi-python` on a single worker at
   ~3000 msg/s (threshold: 200 msg/s)
 - [x] Leave it running for a week: the worker is supervised (crash → restart with backoff), Python
   exceptions and non-zero exit codes are catchable with a `catch` node, redeploy leaves no orphaned
@@ -88,12 +106,12 @@ Definition of done:
 
 Implementation instructions: [docs/agent/MVP.md](./docs/agent/MVP.md).
 
-## Phase 2: Ergonomics 🚧
+## Phase 2: Ergonomics ✅
 
 Driven by whatever Phase 1 users complain about first. Two items, in rough priority order:
 
-- [x] Parallel call processing: done, unreleased. Phase 1 ran one call at a time per
-  environment. A `python-workspace` now chooses how its worker executes `call` requests, with a
+- [x] Parallel call processing. Phase 1 ran one call at a time per
+  environment. A `pixi-workspace` now chooses how its worker executes `call` requests, with a
   **Worker mode** field in the node UI (`NRPYRUN_WORKER_MODE` in the worker; pool sizes come from
   `NRPYRUN_WORKER_MAX_THREADS` / `NRPYRUN_WORKER_MAX_PROCESSES`):
     - `auto` (default): `threads` on a no-GIL (free-threaded) build, `processes` on a regular GIL
@@ -105,6 +123,10 @@ Driven by whatever Phase 1 users complain about first. Two items, in rough prior
     - `sequential`: the Phase 1 behaviour, one request at a time on the reader thread. Lowest
       latency and highest throughput for cheap calls, and the only mode where all calls share one
       interpreter's state.
+    - `deactivated`: no worker process at all, for a workspace whose environment has no Python
+      interpreter (the Rust escape hatch above). `pixi-run` works in it, `pixi-python` reports
+      an error instead of queueing behind a worker that will never arrive. Covered by
+      `test/nodes/pixi-workspace_spec.js`.
 
   Responses are correlated by request id, so parallel calls may complete out of order; `define` and
   `ping` stay on the reader thread, so a definition always precedes the calls behind it. A pool
@@ -122,14 +144,16 @@ Driven by whatever Phase 1 users complain about first. Two items, in rough prior
   …) with no TOML among them, and its Monaco bundle has no TOML language — so the node defines both
   grammars itself, which is what makes the manifest highlighted rather than plain text. Covered by
   `test/lib/project-manager_spec.js` (creation from a manifest, with the real pixi CLI for one case)
-  and `test/nodes/python-workspace_spec.js` (mode, validation, startup reconciliation, the manifest
+  and `test/nodes/pixi-workspace_spec.js` (mode, validation, startup reconciliation, the manifest
   endpoint the editor reads), with the dependency-list tests left as they were;
-  `test/nodes/python-workspace_editor_spec.js` pins the highlighting on both editors.
+  `test/nodes/pixi-workspace_editor_spec.js` pins the highlighting on both editors.
 
-Nothing in Phase 2 is released: the parallel execution above still has to survive contact with real
-flows.
+Both items are in **1.0.0**. Because that tag is the first release, the Phase 2 behaviour reaches
+users together with the Phase 1 one rather than as a separate version; the parallel execution has
+not yet been through months of unattended flows, so treat a new workspace's worker mode as something
+to watch in production.
 
-## Phase 3: Container execution
+## Phase 3: Container execution (next)
 
 Goal: create separate containers to execute Python code, with one image per Python environment. In
 development and testing, that means several containers running at once: the container holding

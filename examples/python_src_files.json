@@ -1,0 +1,205 @@
+[
+    {
+        "id": "tab-pysrc",
+        "type": "tab",
+        "label": "Python Sources Demo",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "comment-pysrc",
+        "type": "comment",
+        "z": "tab-pysrc",
+        "name": "Python modules kept in the flow",
+        "info": "- Two 'pixi code' nodes hold two files, each written into the workspace's src folder by the same 'pixi source files' node. They are independent: trigger them in any order, or fan them in.\n - The 'py-env' workspace (configuration sidebar) has a normal Python worker; source files do not need one, they are written straight into the folder.\n - 'pixi run python src/report.py' executes the script, which imports the module next to it. A fresh process each time, so edits to the code nodes take effect on the next message.\n - A 'pixi python' node can use the same modules with 'import sys; sys.path.insert(0, \"src\")' in its function body, but the worker imports a module once and keeps it: edit the code node and redeploy before calling it again.",
+        "x": 120,
+        "y": 40,
+        "w": 660,
+        "h": 200,
+        "wires": []
+    },
+    {
+        "id": "pysrc-inject-module",
+        "type": "inject",
+        "z": "tab-pysrc",
+        "name": "write helpers.py",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "str",
+        "x": 180,
+        "y": 300,
+        "wires": [
+            [
+                "pysrc-code-helpers"
+            ]
+        ]
+    },
+    {
+        "id": "pysrc-code-helpers",
+        "type": "pixi-code",
+        "z": "tab-pysrc",
+        "name": "helpers.py",
+        "filename": "helpers.py",
+        "language": "python",
+        "code": "def double(value):\n    return value * 2\n",
+        "x": 400,
+        "y": 300,
+        "wires": [
+            [
+                "pysrc-files"
+            ]
+        ]
+    },
+    {
+        "id": "pysrc-inject-script",
+        "type": "inject",
+        "z": "tab-pysrc",
+        "name": "write report.py",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "str",
+        "x": 180,
+        "y": 380,
+        "wires": [
+            [
+                "pysrc-code-report"
+            ]
+        ]
+    },
+    {
+        "id": "pysrc-code-report",
+        "type": "pixi-code",
+        "z": "tab-pysrc",
+        "name": "report.py",
+        "filename": "report.py",
+        "language": "python",
+        "code": "import sys\n\nimport helpers\n\nvalue = int(sys.argv[1]) if len(sys.argv) > 1 else 0\nprint(helpers.double(value))\n",
+        "x": 390,
+        "y": 380,
+        "wires": [
+            [
+                "pysrc-files"
+            ]
+        ]
+    },
+    {
+        "id": "pysrc-files",
+        "type": "pixi-source-files",
+        "z": "tab-pysrc",
+        "name": "src/",
+        "workspace": "5c8e1d0f2a7b3946",
+        "x": 630,
+        "y": 340,
+        "wires": [
+            [
+                "pysrc-debug-listing"
+            ]
+        ]
+    },
+    {
+        "id": "pysrc-debug-listing",
+        "type": "debug",
+        "z": "tab-pysrc",
+        "name": "what src/ holds",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 850,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "pysrc-inject-run",
+        "type": "inject",
+        "z": "tab-pysrc",
+        "name": "run the script with 21",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "21",
+        "payloadType": "num",
+        "x": 190,
+        "y": 480,
+        "wires": [
+            [
+                "pysrc-run-report"
+            ]
+        ]
+    },
+    {
+        "id": "pysrc-run-report",
+        "type": "pixi-run",
+        "z": "tab-pysrc",
+        "name": "pixi run python src/report.py",
+        "workspace": "5c8e1d0f2a7b3946",
+        "command": "python",
+        "args": "src/report.py",
+        "timeout": 60000,
+        "x": 450,
+        "y": 480,
+        "wires": [
+            [
+                "pysrc-debug-run"
+            ]
+        ]
+    },
+    {
+        "id": "pysrc-debug-run",
+        "type": "debug",
+        "z": "tab-pysrc",
+        "name": "script output",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 700,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "5c8e1d0f2a7b3946",
+        "type": "pixi-workspace",
+        "name": "py-env",
+        "definitionMode": "simple",
+        "dependencies": "python=3.11",
+        "manifest": "",
+        "environment": "default",
+        "startupTimeout": 120000,
+        "workerMode": "auto"
+    },
+    {
+        "id": "c4a70b9e5d18362f",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@hyamanieu/node-red-pixi-tasks": "1.0.0"
+        }
+    }
+]

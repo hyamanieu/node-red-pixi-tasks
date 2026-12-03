@@ -1,0 +1,62 @@
+<script type="text/javascript">
+(function() {
+    'use strict';
+    RED.nodes.registerType('pixi-source-files',{
+        category: 'pixi',
+        color: '#306998',
+        paletteLabel: 'pixi source files',
+        defaults: {
+            name: {value: ''},
+            workspace: {type: 'pixi-workspace', required: true}
+        },
+        inputs: 1,
+        outputs: 1,
+        icon: 'font-awesome/fa-files-o',
+        label: function() {
+            return this.name || 'source files';
+        }
+    });
+}());
+</script>
+
+<script type="text/html" data-template-name="pixi-source-files">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-workspace"><i class="fa fa-cog"></i> Workspace</label>
+        <input type="text" id="node-input-workspace">
+        <div class="form-tip">Files are written into this workspace's <code>src</code> folder. Works with a workspace in any worker mode, including <b>deactivated</b>.</div>
+    </div>
+</script>
+
+<script type="text/html" data-help-name="pixi-source-files">
+    <p>Writes the source files a message carries into the selected workspace's <code>src</code> folder, then reports what that folder holds.</p>
+    <h3>Inputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">string | Buffer</span></dt>
+        <dd>Written to the file named by <code>msg.filename</code>. An <b>empty</b> string or Buffer deletes that file instead, which is how a flow removes a source it used to write.</dd>
+        <dt>payload <span class="property-type">array</span></dt>
+        <dd>An array of <code>{ filename, payload }</code> objects: each entry is written to its own file, in order, and <code>msg.filename</code> is ignored. An entry with an empty <code>payload</code> deletes its file. An empty array does nothing.</dd>
+        <dt>filename <span class="property-type">string</span></dt>
+        <dd>Plain file name for the single-file form, such as <code>main.py</code>. Not a path: a name containing a directory is refused.</dd>
+    </dl>
+    <h3>Outputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">object</span></dt>
+        <dd>
+            <ul>
+                <li><code>files</code>: every file in <code>src</code>, sorted by name, each as <code>{ filename, created, modified, status }</code>. <code>status</code> is <code>created</code>, <code>modified</code> or <code>unchanged</code>; a file this message did not touch is <code>unchanged</code>.</li>
+                <li><code>workspace</code>: the name of the workspace the files were written to.</li>
+                <li><code>deleted</code>: the file names this message removed.</li>
+            </ul>
+        </dd>
+    </dl>
+    <h3>Details</h3>
+    <p><b>Only <code>src</code>:</b> every file lands in <code>src</code>, directly in it. That folder is for a couple of files an environment compiles or imports — a module, a crate's sources — not a package tree, so a message cannot create directories.</p>
+    <p><b>Nothing is rewritten needlessly:</b> a file whose content is already what the message carries keeps its modification time, so a compiler behind this node rebuilds only when the code really changed.</p>
+    <p><b>Validation:</b> every entry of an array is checked before the first write, so a bad entry leaves the folder as it was. A refused name, a missing file name or a payload that is neither a string nor a Buffer is reported through <code>node.error</code>, so <b>catch</b> nodes handle it.</p>
+    <p><b>Timestamps:</b> <code>modified</code> is always the file's modification time. <code>created</code> is its birth time, which some filesystems do not record; it is <code>null</code> there rather than a wrong date.</p>
+    <p><b>Compiled languages:</b> write the sources here, then a <b>pixi run</b> node builds and runs them. A Rust workspace is created by <code>cargo init</code>, which makes the crate's <code>Cargo.toml</code> for you; the sources you write here replace or extend what it generated.</p>
+</script>
