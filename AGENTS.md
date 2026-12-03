@@ -262,6 +262,9 @@ design may require understanding the environment manager to get there.
   stack a second item onto a branch that already carries one: create the branch before the first
   commit of the new item, and keep the finished item's branch history clean.
 - **Commits:** logical units, meaningful messages. Do not squash an entire task into one commit.
+- **Releases:** `npm version <bump>` from `main`, so the tag and the `package.json` version move
+  together. The README version badge is the shields.io npm badge, so the README holds no version of
+  its own — do not add a static one.
 - **Style:** match the surrounding code. No reformatting of files you are not otherwise changing.
 
 ## Package internals map

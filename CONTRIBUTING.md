@@ -63,6 +63,19 @@ docker compose exec node-red npx mocha test/lib/protocol_spec.js
 - `test/` - Test suites
 - `examples/` - Example flows
 
+### Releasing
+
+From `main`, after the release branch is merged:
+
+```bash
+npm version patch -m "Release %s"    # writes package.json, commits, creates tag v1.0.1
+npm publish
+git push --follow-tags
+```
+
+The README badge reads the version back from the npm registry, so no file mentions the number and
+nothing else has to be edited. It reads `invalid` until the package's first publish.
+
 ## Reporting Issues
 
 When reporting issues, please include:

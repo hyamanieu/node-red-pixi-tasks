@@ -1,5 +1,6 @@
 # node-red-pixi-tasks
 
+[![npm version](https://img.shields.io/npm/v/@hyamanieu/node-red-pixi-tasks.svg?label=npm%20version)](https://www.npmjs.com/package/@hyamanieu/node-red-pixi-tasks)
 [![CI](https://github.com/hyamanieu/node-red-pixi-tasks/actions/workflows/ci.yml/badge.svg)](https://github.com/hyamanieu/node-red-pixi-tasks/actions/workflows/ci.yml)
 [![Node-RED](https://img.shields.io/badge/Node--RED-4%20to%205-red.svg)](#installation)
 [![Node.js](https://img.shields.io/badge/Node.js-20%20to%2024-green.svg)](#installation)
@@ -9,7 +10,7 @@
 **Call Python from your Node-RED flows, on this machine, in a container or on a cloud GPU,
 without changing the flow. Or any compiled language [pixi](https://pixi.prefix.dev/) supports, like Rust.**
 
-> **Status: 1.0.0, the first release.** Phases 0 to 2 are complete. Phase 3
+> **Status: v1, the first release.** Phases 0 to 2 are complete. Phase 3
 > (container execution) is next; see [ROADMAP.md](./ROADMAP.md) for the plan.
 
 - [The idea](#the-idea)
